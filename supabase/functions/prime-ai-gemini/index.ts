@@ -1,6 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json"};
 const reply=(status:number,payload:unknown)=>new Response(JSON.stringify(payload),{status,headers:cors});
+// Basic abuse protection for the public Edge Function; this is not a content filter.
+const hits = new Map<string,{count:number;reset:number}>();
 const retryable=(status:number)=>status===429||status>=500;
 async function gemini(key:string,messages:any[],system:string){
  const model=Deno.env.get("GEMINI_MODEL")||"gemini-3.5-flash-lite";
@@ -26,6 +28,9 @@ Deno.serve(async(req:Request)=>{
  try{
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
   if(req.method!=="POST")return reply(405,{error:{message:"Method not allowed"}});
+  const ip=req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()||"unknown",now=Date.now(),bucket=hits.get(ip);
+  if(bucket&&bucket.reset>now&&bucket.count>=15)return reply(429,{error:{message:"Забагато запитів. Спробуйте через хвилину."}});
+  if(!bucket||bucket.reset<=now)hits.set(ip,{count:1,reset:now+60000});else bucket.count++;
   let data:any;try{data=await req.json()}catch{return reply(400,{error:{message:"Некоректний JSON."}})}
   const messages=Array.isArray(data?.messages)?data.messages:[];
   if(!messages.length)return reply(400,{error:{message:"Немає повідомлень для AI."}});
