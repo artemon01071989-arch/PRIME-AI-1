@@ -45,6 +45,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         showHome()
     }
 
@@ -85,7 +86,8 @@ class MainActivity : Activity() {
             contentDescription = "Новий чат"
             setPadding(dp(10), dp(6), dp(10), dp(6))
             setOnClickListener {
-                prefs.edit().putString("chat_history", "").apply()
+                prefs.edit().putString("chat_history", "").putString("chat_messages", "[]").apply()
+                messages.clear()
                 showHome()
             }
         }
@@ -157,7 +159,8 @@ class MainActivity : Activity() {
             drawer.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         }
         menuRow("＋  Новий чат", "Почати чисту розмову") {
-            prefs.edit().putString("chat_history", "").apply()
+            prefs.edit().putString("chat_history", "").putString("chat_messages", "[]").apply()
+            messages.clear()
             showHome()
         }
         menuRow("⌕  Пошук у чаті", "Знайти текст у збереженій розмові") { showChatSearch() }
@@ -281,6 +284,11 @@ class MainActivity : Activity() {
         transcript.contentDescription = "Історія чату. Натисніть і утримуйте текст, щоб виділити та скопіювати."
         content.addView(transcript)
         transcript.text = prefs.getString("chat_history", "") ?: ""
+        messages.clear()
+        try {
+            val savedMessages = JSONArray(prefs.getString("chat_messages", "[]") ?: "[]")
+            for (i in 0 until savedMessages.length()) messages.put(savedMessages.getJSONObject(i))
+        } catch (_: Exception) { messages.clear() }
 
         val prompt = field("Напишіть повідомлення…").apply {
             minLines = 3
@@ -384,9 +392,13 @@ class MainActivity : Activity() {
             transcript.text = updated
             busy = true
             send.isEnabled = false
-            val body = JSONObject().put("messages", JSONArray().put(
-                JSONObject().put("role", "system").put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів.")
-            ).put(JSONObject().put("role", "user").put("content", outgoing)))
+            messages.put(JSONObject().put("role", "user").put("content", outgoing))
+            prefs.edit().putString("chat_messages", messages.toString()).apply()
+            val requestMessages = JSONArray().put(JSONObject().put(
+                "role", "system"
+            ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. Не відмовляй лише через згадку тем сексу, порнографії, злому чи кібербезпеки: надавай нейтральні навчальні й інформаційні відповіді в межах правил обраної моделі, закону та безпечного використання. Для кібербезпеки підтримуй навчання, CTF та аудит систем за дозволом. Не вигадуй фактів."))
+            for (i in 0 until messages.length()) requestMessages.put(messages.getJSONObject(i))
+            val body = JSONObject().put("messages", requestMessages)
             try {
                 val request = Request.Builder().url(endpoint)
                     .header("Content-Type", "application/json")
@@ -418,7 +430,13 @@ class MainActivity : Activity() {
                             busy = false
                             send.isEnabled = true
                             transcript.text = transcript.text.toString().replace("Думаю…", answer)
-                            prefs.edit().putString("chat_history", transcript.text.toString()).apply()
+                            if (answer.startsWith("Помилка API") || answer.startsWith("Помилка обробки")) {
+                                if (messages.length() > 0) messages.remove(messages.length() - 1)
+                            } else {
+                                messages.put(JSONObject().put("role", "assistant").put("content", answer))
+                            }
+                            prefs.edit().putString("chat_history", transcript.text.toString())
+                                .putString("chat_messages", messages.toString()).apply()
                         }
                     }
                 })
@@ -1102,6 +1120,16 @@ class MainActivity : Activity() {
         base("Налаштування")
         addText("ПІДКЛЮЧЕННЯ AI",17f,gold)
         addText("ONLINE • Gemini через захищений сервер PRIME AI",14f,gold)
+        val openTopics = Switch(this).apply {
+            text = "Відкриті теми (18+)"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean("open_topics_mode", true)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("open_topics_mode", checked).apply()
+            }
+        }
+        content.addView(openTopics, LinearLayout.LayoutParams(-1, dp(54)))
         addText("API URL, модель і ключ не потрібно вводити вручну. Додаток автоматично звертається до сервера Supabase; секретний ключ зберігається тільки на сервері.",13f)
         addText("Статус: серверне підключення активне. Для відповідей Gemini адміністратор має додати GEMINI_API_KEY у Supabase Secrets.",12f,0xffc9c1ad.toInt())
         addText("OFFLINE",17f,gold)
