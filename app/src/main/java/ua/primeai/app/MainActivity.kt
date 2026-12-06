@@ -244,14 +244,7 @@ class MainActivity : Activity() {
         send.setOnClickListener {
             val question = prompt.text.toString().trim()
             if ((question.isEmpty() && selectedAttachmentName == null) || busy) return@setOnClickListener
-            val endpointInput = prefs.getString("url", "")?.trim().orEmpty()
-            val endpoint = normalizeChatEndpoint(endpointInput)
-            val model = prefs.getString("model", "")?.trim().orEmpty()
-            val key = prefs.getString("key", "").orEmpty()
-            if (endpoint.isBlank() || model.isBlank() || key.isBlank()) {
-                Toast.makeText(this, "Спочатку заповніть API URL, модель і ключ у Налаштуваннях", Toast.LENGTH_LONG).show()
-                return@setOnClickListener
-            }
+            val endpoint = "https://udwbrzpezggyhtapihvq.supabase.co/functions/v1/prime-ai-gemini"
             val outgoing = buildString {
                 append(if (question.isBlank()) "Опрацюй вкладення" else question)
                 if (selectedAttachmentName != null) append("\nВибране вкладення: $selectedAttachmentName")
@@ -261,15 +254,11 @@ class MainActivity : Activity() {
             transcript.text = updated
             busy = true
             send.isEnabled = false
-            val body = JSONObject().put("model", model).put("messages", JSONArray().put(
+            val body = JSONObject().put("messages", JSONArray().put(
                 JSONObject().put("role", "system").put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів.")
             ).put(JSONObject().put("role", "user").put("content", outgoing)))
             try {
-                val parsed = Uri.parse(endpoint)
-                if ((parsed.scheme != "https" && parsed.scheme != "http") || parsed.host.isNullOrBlank()) {
-                    throw IllegalArgumentException("Перевірте API URL у Налаштуваннях. Потрібна повна адреса https://...")
-                }
-                val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $key")
+                val request = Request.Builder().url(endpoint)
                     .header("Content-Type", "application/json")
                     .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
                 http.newCall(request).enqueue(object : Callback {
@@ -601,9 +590,10 @@ class MainActivity : Activity() {
         action("Створити / редагувати зображення") {
             val description=prompt.text.toString().trim()
             if(description.isBlank()){Toast.makeText(this,"Опишіть зображення",Toast.LENGTH_LONG).show();return@action}
+            Toast.makeText(this,"Генерація зображень ще не підключена до серверного API. Чат Gemini налаштовується окремо.",Toast.LENGTH_LONG).show()
+            return@action
             val key=prefs.getString("key","").orEmpty()
             val baseUrl=prefs.getString("url","").orEmpty()
-            if(key.isBlank()||baseUrl.isBlank()){Toast.makeText(this,"Спочатку додайте API URL і ключ у Налаштуваннях",Toast.LENGTH_LONG).show();return@action}
             val endpoint=imageEndpoint(baseUrl)
             val requestBuilder=Request.Builder().url(if(selectedImageUri==null)endpoint else endpoint.replace("/images/generations","/images/edits")).header("Authorization","Bearer $key")
             val body:RequestBody
@@ -737,16 +727,12 @@ class MainActivity : Activity() {
 
     private fun showSettings() {
         base("Налаштування")
-        addText("БЕЗКОШТОВНИЙ ONLINE API • GROQ",17f,gold)
-        addText("Groq має безкоштовний тариф із лімітами. Створи власний ключ; спільний ключ не можна безпечно вбудувати у відкритий APK.",13f)
-        action("Отримати безкоштовний API-ключ Groq"){try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://console.groq.com/keys")))}catch(_:Exception){}}
-        val url=field("API URL").apply{setText(prefs.getString("url","https://api.groq.com/openai/v1")?:"https://api.groq.com/openai/v1")}
-        val model=field("Назва моделі").apply{setText(prefs.getString("model","openai/gpt-oss-120b")?:"openai/gpt-oss-120b")}
-        val key=field("Вставте власний Groq API ключ",true).apply{setText(prefs.getString("key","")?:"")}
-        action("Зберегти налаштування"){prefs.edit().putString("url",url.text.toString().trim()).putString("model",model.text.toString().trim()).putString("key",key.text.toString()).apply();Toast.makeText(this,"Збережено на пристрої",Toast.LENGTH_SHORT).show()}
-        addText("Ключ зберігається локально. Безкоштовний тариф має обмеження, а доступність моделей може змінюватися.")
+        addText("ПІДКЛЮЧЕННЯ AI",17f,gold)
+        addText("ONLINE • Gemini через захищений сервер PRIME AI",14f,gold)
+        addText("API URL, модель і ключ не потрібно вводити вручну. Додаток автоматично звертається до сервера Supabase; секретний ключ зберігається тільки на сервері.",13f)
+        addText("Статус: серверне підключення активне. Для відповідей Gemini адміністратор має додати GEMINI_API_KEY у Supabase Secrets.",12f,0xffc9c1ad.toInt())
         addText("OFFLINE",17f,gold)
-        addText("Локальна модель ще не встановлена. Для роботи без API її потрібно додати окремо.")
-        addText("Версія PRIME AI 0.3.0 • Українська мова")
+        addText("Локальна модель ще не встановлена. Без інтернету чат AI поки не працює.",13f)
+        addText("Версія PRIME AI 0.4.0 • Українська мова")
     }
 }
