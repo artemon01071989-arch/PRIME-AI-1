@@ -131,52 +131,148 @@ class MainActivity : Activity() {
     private fun showHome() {
         base("Ваш AI-помічник")
         addText("Ставте запитання українською. Для ONLINE-режиму вкажіть сумісний API у налаштуваннях.",15f)
-        val transcript = TextView(this).apply { textSize=15f; setTextColor(Color.WHITE); setPadding(10,12,10,12); setBackgroundColor(panel) }
+        val transcript = TextView(this).apply {
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            setBackgroundColor(panel)
+        }
         content.addView(transcript)
-        val history = prefs.getString("chat_history","") ?: ""
-        transcript.text = history
+        transcript.text = prefs.getString("chat_history", "") ?: ""
+
         val prompt = field("Напишіть повідомлення…")
-        val send = Button(this).apply { text="Надіслати"; setTextColor(gold) }
-        content.addView(send)
+        var selectedAttachment: String? = null
+        val attachmentLabel = TextView(this).apply {
+            text = "Файл не вибрано"
+            textSize = 13f
+            setTextColor(0xffc9c1ad.toInt())
+            setPadding(dp(8), dp(3), dp(8), dp(5))
+        }
+        content.addView(attachmentLabel)
+
+        val composerActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val plus = Button(this).apply {
+            text = "+"
+            textSize = 26f
+            isAllCaps = false
+            setTextColor(gold)
+            minWidth = dp(58)
+            minHeight = dp(54)
+            contentDescription = "Додати фото, файл або відео"
+        }
+        val send = Button(this).apply {
+            text = "Надіслати"
+            textSize = 15f
+            isAllCaps = false
+            setTextColor(gold)
+            minHeight = dp(54)
+        }
+        composerActions.addView(plus, LinearLayout.LayoutParams(dp(68), dp(56)))
+        composerActions.addView(send, LinearLayout.LayoutParams(0, dp(56), 1f).apply {
+            marginStart = dp(8)
+        })
+        content.addView(composerActions)
+
+        plus.setOnClickListener {
+            val popup = PopupMenu(this, plus)
+            popup.menu.add("📷 Додати фото").setOnMenuItemClickListener {
+                openPicker("image/*", 101); true
+            }
+            popup.menu.add("📁 Додати файл").setOnMenuItemClickListener {
+                openPicker("*/*", 102); true
+            }
+            popup.menu.add("🎬 Додати відео").setOnMenuItemClickListener {
+                openPicker("video/*", 103); true
+            }
+            popup.menu.add("✨ Генерація / рендеринг").setOnMenuItemClickListener {
+                showImages(); true
+            }
+            popup.menu.add("🧩 Плагіни").setOnMenuItemClickListener {
+                showPlugins(); true
+            }
+            popup.show()
+        }
+
         send.setOnClickListener {
-            val question=prompt.text.toString().trim()
-            if(question.isEmpty() || busy) return@setOnClickListener
-            val endpoint=prefs.getString("url","")?.trim().orEmpty()
-            val model=prefs.getString("model","")?.trim().orEmpty()
-            val key=prefs.getString("key","").orEmpty()
-            if(endpoint.isBlank() || model.isBlank() || key.isBlank()) {
-                Toast.makeText(this,"Спочатку заповніть API URL, модель і ключ у Налаштуваннях",Toast.LENGTH_LONG).show()
+            val question = prompt.text.toString().trim()
+            if ((question.isEmpty() && selectedAttachment == null) || busy) return@setOnClickListener
+            val endpoint = prefs.getString("url", "")?.trim().orEmpty()
+            val model = prefs.getString("model", "")?.trim().orEmpty()
+            val key = prefs.getString("key", "").orEmpty()
+            if (endpoint.isBlank() || model.isBlank() || key.isBlank()) {
+                Toast.makeText(this, "Спочатку заповніть API URL, модель і ключ у Налаштуваннях", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
+            val outgoing = buildString {
+                append(if (question.isBlank()) "Опрацюй вкладення" else question)
+                if (selectedAttachment != null) append("\nВибране вкладення: $selectedAttachment")
+            }
             prompt.setText("")
-            val updated = transcript.text.toString() + "\n\nВИ: " + question + "\n\nPRIME AI: Думаю…"
-            transcript.text=updated
-            busy=true; send.isEnabled=false
-            val body=JSONObject().put("model",model).put("messages",JSONArray().put(
-                JSONObject().put("role","system").put("content","Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів.")
-            ).put(JSONObject().put("role","user").put("content",question)))
-            val request=Request.Builder().url(endpoint).header("Authorization","Bearer $key")
-                .header("Content-Type","application/json")
+            val updated = transcript.text.toString() + "\n\nВИ: " + outgoing + "\n\nPRIME AI: Думаю…"
+            transcript.text = updated
+            busy = true
+            send.isEnabled = false
+            val body = JSONObject().put("model", model).put("messages", JSONArray().put(
+                JSONObject().put("role", "system").put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів.")
+            ).put(JSONObject().put("role", "user").put("content", outgoing)))
+            val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $key")
+                .header("Content-Type", "application/json")
                 .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
-            http.newCall(request).enqueue(object:Callback {
-                override fun onFailure(call:Call,e:IOException) { runOnUiThread {
-                    busy=false; send.isEnabled=true
-                    transcript.text=transcript.text.toString().replace("Думаю…","Помилка з'єднання: ${e.localizedMessage ?: "перевірте інтернет та API URL"}")
+            http.newCall(request).enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) { runOnUiThread {
+                    busy = false; send.isEnabled = true
+                    transcript.text = transcript.text.toString().replace("Думаю…", "Помилка з'єднання: ${e.localizedMessage ?: "перевірте інтернет та API URL"}")
                 } }
-                override fun onResponse(call:Call,response:Response) {
-                    val raw=response.body?.string().orEmpty()
-                    val answer=try {
-                        if(!response.isSuccessful) "Помилка API (${response.code}): "+raw.take(500)
+                override fun onResponse(call: Call, response: Response) {
+                    val raw = response.body?.string().orEmpty()
+                    val answer = try {
+                        if (!response.isSuccessful) "Помилка API (${response.code}): " + raw.take(500)
                         else JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
-                    } catch(_:Exception) { "Не вдалося прочитати відповідь сервера." }
+                    } catch (_: Exception) { "Не вдалося прочитати відповідь сервера." }
                     runOnUiThread {
-                        busy=false; send.isEnabled=true
-                        transcript.text=transcript.text.toString().replace("Думаю…",answer)
-                        prefs.edit().putString("chat_history",transcript.text.toString()).apply()
+                        busy = false; send.isEnabled = true
+                        transcript.text = transcript.text.toString().replace("Думаю…", answer)
+                        prefs.edit().putString("chat_history", transcript.text.toString()).apply()
                     }
                     response.close()
                 }
             })
+            selectedAttachment = null
+            attachmentLabel.text = "Файл не вибрано"
+        }
+    }
+
+    private fun openPicker(mimeType: String, requestCode: Int) {
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = mimeType
+            }
+            startActivityForResult(intent, requestCode)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не вдалося відкрити вибір файлу", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Legacy picker callback")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data?.data == null) return
+        if (requestCode !in 101..103) return
+        val uri = data.data!!
+        val name = try {
+            contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            } ?: uri.lastPathSegment ?: "вкладення"
+        } catch (_: Exception) { uri.lastPathSegment ?: "вкладення" }
+        Toast.makeText(this, "Вибрано: $name", Toast.LENGTH_LONG).show()
+        // Selected media is shown in the chat composer; binary upload/vision/video rendering
+        // requires a provider-specific API integration and is not falsely claimed here.
+        if (::content.isInitialized) {
+            addText("Вкладення вибрано: $name", 13f, gold)
         }
     }
 
