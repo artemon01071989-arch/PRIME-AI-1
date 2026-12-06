@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.os.Environment
 import android.graphics.Color
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -35,6 +37,7 @@ class MainActivity : Activity() {
     private var selectedAttachmentName: String? = null
     private var attachmentStatusView: TextView? = null
     private var selectedImageUri: Uri? = null
+    private var generatedImageBitmap: Bitmap? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -651,23 +654,77 @@ class MainActivity : Activity() {
 
     private fun showImages() {
         base("AI PHOTO STUDIO")
-        addText("Генерація зображень за описом і редагування фото з галереї.",16f,gold)
-        val prompt=field("Опишіть зображення або потрібне редагування…")
+        addText("Створення зображень та AI-обробка фото з галереї.",16f,gold)
+        val prompt=field("Опишіть, що потрібно змінити або створити…")
         val preview=ImageView(this).apply { adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER;setBackgroundColor(panel) }
-        content.addView(preview,LinearLayout.LayoutParams(-1,dp(220)))
+        content.addView(preview,LinearLayout.LayoutParams(-1,dp(240)))
         selectedImageUri?.let { uri -> try{contentResolver.openInputStream(uri)?.use{preview.setImageBitmap(BitmapFactory.decodeStream(it))}}catch(_:Exception){} }
+        generatedImageBitmap?.let { preview.setImageBitmap(it) }
         action("＋ Додати фото з галереї") { openPicker("image/*",105) }
-        val imageStatus = TextView(this).apply { setTextColor(gold); textSize = 13f; setPadding(dp(6),dp(8),dp(6),dp(8)); text = "Введіть опис і натисніть «Створити»." }
+
+        val imageStatus = TextView(this).apply {
+            setTextColor(gold); textSize = 13f; setPadding(dp(6),dp(8),dp(6),dp(8))
+            text = if (selectedImageUri != null) "Фото вибрано. Опишіть потрібні зміни та натисніть «Обробити фото»."
+                   else "Введіть опис і натисніть «Створити зображення»."
+        }
         content.addView(imageStatus)
-        val generate = Button(this).apply { text = "✨ Створити зображення"; setTextColor(gold); isAllCaps = false }
+
+        val generate = Button(this).apply {
+            text = if (selectedImageUri != null) "✨ Обробити фото" else "✨ Створити зображення"
+            setTextColor(gold); isAllCaps = false
+        }
         content.addView(generate, LinearLayout.LayoutParams(-1, dp(54)))
+
+        val save = Button(this).apply {
+            text = "⬇ Зберегти результат у галерею"
+            setTextColor(gold); isAllCaps = false
+            isEnabled = generatedImageBitmap != null
+        }
+        content.addView(save, LinearLayout.LayoutParams(-1, dp(54)))
+        save.setOnClickListener {
+            val bitmap = generatedImageBitmap
+            if (bitmap == null) {
+                imageStatus.text = "Спочатку створіть або обробіть зображення."
+                return@setOnClickListener
+            }
+            try {
+                val filename = "PRIME_AI_${System.currentTimeMillis()}.png"
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/PRIME AI")
+                        put(MediaStore.Images.Media.IS_PENDING, 1)
+                    }
+                }
+                val imageUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IOException("Не вдалося створити файл у галереї")
+                contentResolver.openOutputStream(imageUri)?.use { out ->
+                    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) throw IOException("Не вдалося записати зображення")
+                } ?: throw IOException("Не вдалося відкрити файл для запису")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val ready = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                    contentResolver.update(imageUri, ready, null, null)
+                }
+                imageStatus.text = "Готово! Фото збережено в Галерея → Pictures/PRIME AI."
+                Toast.makeText(this, "Зображення збережено в галерею", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                imageStatus.text = "Не вдалося зберегти фото: ${e.localizedMessage}"
+            }
+        }
+
         generate.setOnClickListener {
             val description = prompt.text.toString().trim()
-            if (description.isBlank()) { imageStatus.text = "Спочатку опишіть зображення."; return@setOnClickListener }
+            if (description.isBlank()) {
+                imageStatus.text = "Спочатку опишіть, що потрібно створити або змінити."
+                return@setOnClickListener
+            }
             if (busy) return@setOnClickListener
             busy = true
             generate.isEnabled = false
-            imageStatus.text = "Генерую зображення… Це може зайняти до хвилини."
+            save.isEnabled = false
+            imageStatus.text = if (selectedImageUri != null) "Обробляю вибране фото… Це може зайняти до хвилини."
+                               else "Створюю зображення… Це може зайняти до хвилини."
             val parts = JSONArray().put(JSONObject().put("text", description))
             val uri = selectedImageUri
             if (uri != null) {
@@ -678,6 +735,9 @@ class MainActivity : Activity() {
                         parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", mime).put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))))
                     } else if (bytes != null) {
                         imageStatus.text = "Фото завелике. Виберіть зображення до 8 МБ."
+                        busy = false; generate.isEnabled = true; return@setOnClickListener
+                    } else {
+                        imageStatus.text = "Не вдалося прочитати фото з галереї."
                         busy = false; generate.isEnabled = true; return@setOnClickListener
                     }
                 } catch (_: Exception) {
@@ -695,30 +755,45 @@ class MainActivity : Activity() {
                 .build()
             http.newCall(request).enqueue(object: Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    runOnUiThread { busy = false; generate.isEnabled = true; imageStatus.text = "Помилка з'єднання: ${e.localizedMessage}" }
+                    runOnUiThread {
+                        busy = false; generate.isEnabled = true
+                        imageStatus.text = "Помилка з'єднання: ${e.localizedMessage}"
+                    }
                 }
                 override fun onResponse(call: Call, response: Response) {
+                    val code = response.code
                     val raw = response.use { it.body?.string().orEmpty() }
                     runOnUiThread {
                         busy = false; generate.isEnabled = true
                         try {
                             val json = JSONObject(raw)
-                            if (!response.isSuccessful) {
-                                imageStatus.text = "Помилка генерації (${response.code}): " + json.optJSONObject("error")?.optString("message","Невідома помилка")
+                            if (code !in 200..299) {
+                                imageStatus.text = "Помилка генерації ($code): " + json.optJSONObject("error")?.optString("message","Невідома помилка")
                             } else {
                                 val encoded = json.optString("imageBase64")
-                                if (encoded.isBlank()) { imageStatus.text = json.optString("text","Модель не повернула зображення."); return@runOnUiThread }
+                                if (encoded.isBlank()) {
+                                    imageStatus.text = json.optString("text","Модель не повернула зображення.")
+                                    return@runOnUiThread
+                                }
                                 val bytes = Base64.decode(encoded, Base64.DEFAULT)
                                 val bitmap = BitmapFactory.decodeByteArray(bytes,0,bytes.size)
                                 if (bitmap == null) imageStatus.text = "Не вдалося відобразити зображення."
-                                else { preview.setImageBitmap(bitmap); imageStatus.text = "Готово. Зображення створено."; selectedImageUri = null }
+                                else {
+                                    generatedImageBitmap = bitmap
+                                    preview.setImageBitmap(bitmap)
+                                    selectedImageUri = null
+                                    save.isEnabled = true
+                                    imageStatus.text = "Готово! Перегляньте результат і натисніть «Зберегти результат у галерею»."
+                                }
                             }
-                        } catch (e: Exception) { imageStatus.text = "Помилка відповіді сервера: ${e.localizedMessage}" }
+                        } catch (e: Exception) {
+                            imageStatus.text = "Помилка відповіді сервера: ${e.localizedMessage}"
+                        }
                     }
                 }
             })
         }
-        addText("Редагування працює, якщо додати фото з галереї та описати потрібні зміни. Генерація використовує серверний Gemini Image API.",12f,0xffc9c1ad.toInt())
+        addText("Оригінал не змінюється. Після обробки можна переглянути результат і окремо зберегти його в галерею телефона.",12f,0xffc9c1ad.toInt())
     }
 
     private fun showPlugins() {
