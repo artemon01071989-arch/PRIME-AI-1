@@ -34,7 +34,7 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private var rootLayout: LinearLayout? = null
     private var pageScroller: ScrollView? = null
-    private val messages = JSONArray()
+    private var messages = JSONArray()
     private var busy = false
     private var selectedAttachmentName: String? = null
     private var attachmentStatusView: TextView? = null
@@ -87,7 +87,7 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(6), dp(10), dp(6))
             setOnClickListener {
                 prefs.edit().putString("chat_history", "").putString("chat_messages", "[]").apply()
-                messages.clear()
+                messages = JSONArray()
                 showHome()
             }
         }
