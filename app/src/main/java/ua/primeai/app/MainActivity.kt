@@ -262,28 +262,52 @@ class MainActivity : Activity() {
             val body = JSONObject().put("model", model).put("messages", JSONArray().put(
                 JSONObject().put("role", "system").put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів.")
             ).put(JSONObject().put("role", "user").put("content", outgoing)))
-            val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $key")
-                .header("Content-Type", "application/json")
-                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
-            http.newCall(request).enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) { runOnUiThread {
-                    busy = false; send.isEnabled = true
-                    transcript.text = transcript.text.toString().replace("Думаю…", "Помилка з'єднання: ${e.localizedMessage ?: "перевірте інтернет та API URL"}")
-                } }
-                override fun onResponse(call: Call, response: Response) {
-                    val raw = response.body?.string().orEmpty()
-                    val answer = try {
-                        if (!response.isSuccessful) "Помилка API (${response.code}): " + raw.take(500)
-                        else JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
-                    } catch (_: Exception) { "Не вдалося прочитати відповідь сервера." }
-                    runOnUiThread {
-                        busy = false; send.isEnabled = true
-                        transcript.text = transcript.text.toString().replace("Думаю…", answer)
-                        prefs.edit().putString("chat_history", transcript.text.toString()).apply()
-                    }
-                    response.close()
+            try {
+                val parsed = Uri.parse(endpoint)
+                if ((parsed.scheme != "https" && parsed.scheme != "http") || parsed.host.isNullOrBlank()) {
+                    throw IllegalArgumentException("Перевірте API URL у Налаштуваннях. Потрібна повна адреса https://...")
                 }
-            })
+                val request = Request.Builder().url(endpoint).header("Authorization", "Bearer $key")
+                    .header("Content-Type", "application/json")
+                    .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+                http.newCall(request).enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        runOnUiThread {
+                            busy = false
+                            send.isEnabled = true
+                            val message = "Помилка з'єднання: ${e.localizedMessage ?: "перевірте інтернет та API URL"}"
+                            transcript.text = transcript.text.toString().replace("Думаю…", message)
+                            prefs.edit().putString("chat_history", transcript.text.toString()).apply()
+                        }
+                    }
+                    override fun onResponse(call: Call, response: Response) {
+                        val raw = response.use { it.body?.string().orEmpty() }
+                        val answer = try {
+                            if (!response.isSuccessful) {
+                                val detail = try { JSONObject(raw).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                                "Помилка API (${response.code}): ${detail?.takeIf { !it.isNullOrBlank() } ?: raw.take(400)}"
+                            } else {
+                                val json = JSONObject(raw)
+                                val choices = json.optJSONArray("choices")
+                                if (choices == null || choices.length() == 0) "Сервер повернув порожню відповідь."
+                                else choices.getJSONObject(0).getJSONObject("message").optString("content", "Порожня відповідь AI.")
+                            }
+                        } catch (e: Exception) { "Помилка обробки відповіді: ${e.localizedMessage ?: "невідомий формат"}" }
+                        runOnUiThread {
+                            busy = false
+                            send.isEnabled = true
+                            transcript.text = transcript.text.toString().replace("Думаю…", answer)
+                            prefs.edit().putString("chat_history", transcript.text.toString()).apply()
+                        }
+                    }
+                })
+            } catch (e: Exception) {
+                busy = false
+                send.isEnabled = true
+                val message = "Не вдалося надіслати: ${e.localizedMessage ?: "перевірте API URL"}"
+                transcript.text = transcript.text.toString().replace("Думаю…", message)
+                prefs.edit().putString("chat_history", transcript.text.toString()).apply()
+            }
             selectedAttachmentName = null
             attachmentLabel.text = "Файл не вибрано"
         }
