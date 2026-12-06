@@ -184,7 +184,18 @@ class MainActivity : Activity() {
         content.addView(transcript)
         transcript.text = prefs.getString("chat_history", "") ?: ""
 
-        val prompt = field("Напишіть повідомлення…")
+        val prompt = field("Напишіть повідомлення…").apply {
+            minLines = 3
+            maxLines = 5
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xffaaaaaa.toInt())
+            setHorizontallyScrolling(false)
+            isVerticalScrollBarEnabled = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
+            gravity = Gravity.TOP or Gravity.START
+            layoutParams = LinearLayout.LayoutParams(-1, dp(112)).apply { bottomMargin = dp(8) }
+        }
         selectedAttachmentName = null
         val attachmentLabel = TextView(this).apply {
             text = "Файл не вибрано"
@@ -386,10 +397,33 @@ class MainActivity : Activity() {
                 override fun onResponse(call:Call,response:Response){
                     val html=response.use{it.body?.string().orEmpty()}
                     val found=ArrayList<Triple<String,String,String>>()
-                    try{org.jsoup.Jsoup.parse(html).select(".result").take(20).forEach{item->
-                        val a=item.selectFirst("a.result__a");val title=a?.text()?.trim().orEmpty();val href=a?.attr("href").orEmpty();val desc=item.selectFirst(".result__snippet")?.text()?.trim().orEmpty()
-                        if(title.isNotBlank()&&href.startsWith("http"))found.add(Triple(title,href,desc))
-                    }}catch(_:Exception){}
+                    try {
+                        val doc = org.jsoup.Jsoup.parse(html)
+                        val blocks = doc.select(".result, .web-result, [data-testid=result], .result__body")
+                        for (item in blocks) {
+                            val a = item.selectFirst("a.result__a, a[data-testid=result-title-a], a[href^=http]")
+                            val title = a?.text()?.trim().orEmpty()
+                            var href = a?.absUrl("href").orEmpty().ifBlank { a?.attr("href").orEmpty() }
+                            if (href.startsWith("//")) href = "https:$href"
+                            if (href.contains("duckduckgo.com/l/?")) {
+                                val target = Uri.parse(href).getQueryParameter("uddg")
+                                if (!target.isNullOrBlank()) href = target
+                            }
+                            val desc = item.selectFirst(".result__snippet, [data-testid=result-snippet], .snippet")?.text()?.trim().orEmpty()
+                            if (title.isNotBlank() && href.startsWith("http") && found.none { it.second == href }) found.add(Triple(title, href, desc))
+                            if (found.size >= 20) break
+                        }
+                        if (found.isEmpty()) {
+                            doc.select("a[href^=http]").forEach { a ->
+                                val title = a.text().trim()
+                                var href = a.absUrl("href")
+                                if (title.length > 8 && href.isNotBlank() && !href.contains("duckduckgo.com") && found.none { it.second == href }) {
+                                    found.add(Triple(title, href, "Знайдено у відкритій вебвидачі"))
+                                }
+                                if (found.size >= 20) return@forEach
+                            }
+                        }
+                    } catch (_: Exception) {}
                     runOnUiThread{
                         results.removeAllViews()
                         if(found.isEmpty())results.addView(TextView(this@MainActivity).apply{text="Немає результатів або пошуковик обмежив запити. Спробуйте пізніше.";setTextColor(Color.WHITE)})
@@ -585,12 +619,69 @@ class MainActivity : Activity() {
         val preview=ImageView(this).apply { adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER;setBackgroundColor(panel) }
         content.addView(preview,LinearLayout.LayoutParams(-1,dp(220)))
         selectedImageUri?.let { uri -> try{contentResolver.openInputStream(uri)?.use{preview.setImageBitmap(BitmapFactory.decodeStream(it))}}catch(_:Exception){} }
-        var resultBitmap:Bitmap?=null
         action("＋ Додати фото з галереї") { openPicker("image/*",105) }
-        action("Створити / редагувати зображення") {
-            Toast.makeText(this,"Генерація зображень ще не підключена до серверного API. Чат Gemini налаштовується окремо.",Toast.LENGTH_LONG).show()
+        val imageStatus = TextView(this).apply { setTextColor(gold); textSize = 13f; setPadding(dp(6),dp(8),dp(6),dp(8)); text = "Введіть опис і натисніть «Створити»." }
+        content.addView(imageStatus)
+        val generate = Button(this).apply { text = "✨ Створити зображення"; setTextColor(gold); isAllCaps = false }
+        content.addView(generate, LinearLayout.LayoutParams(-1, dp(54)))
+        generate.setOnClickListener {
+            val description = prompt.text.toString().trim()
+            if (description.isBlank()) { imageStatus.text = "Спочатку опишіть зображення."; return@setOnClickListener }
+            if (busy) return@setOnClickListener
+            busy = true
+            generate.isEnabled = false
+            imageStatus.text = "Генерую зображення… Це може зайняти до хвилини."
+            val parts = JSONArray().put(JSONObject().put("text", description))
+            val uri = selectedImageUri
+            if (uri != null) {
+                try {
+                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    if (bytes != null && bytes.size <= 8 * 1024 * 1024) {
+                        val mime = contentResolver.getType(uri) ?: "image/jpeg"
+                        parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", mime).put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))))
+                    } else if (bytes != null) {
+                        imageStatus.text = "Фото завелике. Виберіть зображення до 8 МБ."
+                        busy = false; generate.isEnabled = true; return@setOnClickListener
+                    }
+                } catch (_: Exception) {
+                    imageStatus.text = "Не вдалося прочитати фото з галереї."
+                    busy = false; generate.isEnabled = true; return@setOnClickListener
+                }
+            }
+            val body = JSONObject()
+                .put("prompt", description)
+                .put("contents", JSONArray().put(JSONObject().put("role","user").put("parts",parts)))
+            val request = Request.Builder()
+                .url("https://udwbrzpezggyhtapihvq.supabase.co/functions/v1/prime-ai-image")
+                .header("Content-Type","application/json")
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            http.newCall(request).enqueue(object: Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    runOnUiThread { busy = false; generate.isEnabled = true; imageStatus.text = "Помилка з'єднання: ${e.localizedMessage}" }
+                }
+                override fun onResponse(call: Call, response: Response) {
+                    val raw = response.use { it.body?.string().orEmpty() }
+                    runOnUiThread {
+                        busy = false; generate.isEnabled = true
+                        try {
+                            val json = JSONObject(raw)
+                            if (!response.isSuccessful) {
+                                imageStatus.text = "Помилка генерації (${response.code}): " + json.optJSONObject("error")?.optString("message","Невідома помилка")
+                            } else {
+                                val encoded = json.optString("imageBase64")
+                                if (encoded.isBlank()) { imageStatus.text = json.optString("text","Модель не повернула зображення."); return@runOnUiThread }
+                                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                                val bitmap = BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+                                if (bitmap == null) imageStatus.text = "Не вдалося відобразити зображення."
+                                else { preview.setImageBitmap(bitmap); imageStatus.text = "Готово. Зображення створено."; selectedImageUri = null }
+                            }
+                        } catch (e: Exception) { imageStatus.text = "Помилка відповіді сервера: ${e.localizedMessage}" }
+                    }
+                }
+            })
         }
-        addText("Генерація зображень потребує окремого серверного Image API; зараз ця функція вимкнена.",12f,0xffc9c1ad.toInt())
+        addText("Редагування працює, якщо додати фото з галереї та описати потрібні зміни. Генерація використовує серверний Gemini Image API.",12f,0xffc9c1ad.toInt())
     }
 
     private fun showPlugins() {
