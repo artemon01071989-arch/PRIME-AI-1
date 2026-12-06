@@ -78,7 +78,7 @@ class MainActivity : Activity() {
         val rows = listOf(
             listOf(Triple("💬", "ЧАТ", ::showHome), Triple("🔎", "OSINT", ::showOsint), Triple("🎨", "ФОТО", ::showImages)),
             listOf(Triple("🧩", "ПЛАГІНИ", ::showPlugins), Triple("📱", "ВІДДАЛЕНО", ::showRemoteAccess), Triple("⚙️", "НАЛАШТУВАННЯ", ::showSettings)),
-            listOf(Triple("🛡️", "CYBER LAB", ::showCyberLab), Triple("🔐", "АНАЛІЗ", ::showCyberLab), Triple("📚", "НАВЧАННЯ", ::showCyberLab)),
+            listOf(Triple("🛡️", "CYBER LAB", ::showCyberLab), Triple("🔐", "АНАЛІЗ", ::showAnalysis), Triple("📚", "НАВЧАННЯ", ::showLearning)),
             listOf(Triple("🔗", "АКАУНТИ", ::showAccounts))
         )
         rows.forEach { rowItems ->
@@ -514,9 +514,15 @@ class MainActivity : Activity() {
         addText("Закриті чати інших людей без їхнього дозволу недоступні. Не вводьте паролі або коди входу у сторонні форми.",12f,0xffc9c1ad.toInt())
     }
 
-    private fun showCyberLab() {
-        base("CYBER LAB AI • Навчальна лабораторія")
-        addText("Безпечне навчання кібербезпеки на власних даних і тестових прикладах.", 14f)
+    private fun showCyberLab() = showSharedTools("CYBER LAB AI • Навчальна лабораторія", "Безпечні технічні перевірки на власних даних і тестових прикладах.")
+
+    private fun showAnalysis() = showSharedTools("АНАЛІЗ • PRIME AI", "Спільні інструменти для аналізу даних, перевірок і пояснення результатів.")
+
+    private fun showLearning() = showSharedTools("НАВЧАННЯ • PRIME AI", "Ті самі інструменти у навчальному режимі: розбирайте результати та вивчайте принципи їх роботи.")
+
+    private fun showSharedTools(sectionTitle: String, sectionIntro: String) {
+        base(sectionTitle)
+        addText(sectionIntro, 14f)
         addText("АНАЛІЗ СТІЙКОСТІ ПАРОЛЯ", 17f, gold)
         val password = field("Введіть тестовий пароль для локального аналізу")
         val passwordResult = TextView(this).apply {
