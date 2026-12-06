@@ -50,11 +50,14 @@ class MainActivity : Activity() {
     }
 
     private fun base(title: String) {
-        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
             setPadding(dp(8), dp(6), dp(8), dp(6))
+            clipToPadding = false
+            clipChildren = false
+            isFocusableInTouchMode = true
         }
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -182,15 +185,26 @@ class MainActivity : Activity() {
         drawer.addView(View(this).apply { setBackgroundColor(0xff49402d.toInt()) },
             LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(10) })
         menuRow("⚙  Налаштування", "Провайдери AI, ключі та параметри") { showSettings() }
-        dialog.setContentView(drawer)
-        dialog.window?.apply {
-            setBackgroundDrawableResource(android.R.color.transparent)
-            setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
-            setGravity(Gravity.START)
+        val menuScroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(Color.rgb(19, 19, 19))
+            addView(drawer, ViewGroup.LayoutParams(-1, -2))
         }
+        dialog.setContentView(menuScroll)
+        dialog.setCanceledOnTouchOutside(true)
         dialog.show()
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
-        dialog.window?.setGravity(Gravity.START)
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setLayout((resources.displayMetrics.widthPixels * 0.88f).toInt(), -1)
+            setGravity(Gravity.START or Gravity.TOP)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.62f)
+            attributes = attributes.apply {
+                width = (resources.displayMetrics.widthPixels * 0.88f).toInt()
+                height = android.view.WindowManager.LayoutParams.MATCH_PARENT
+                gravity = Gravity.START or Gravity.TOP
+            }
+        }
     }
 
     private fun showChatSearch() {
@@ -284,6 +298,10 @@ class MainActivity : Activity() {
         transcript.contentDescription = "Історія чату. Натисніть і утримуйте текст, щоб виділити та скопіювати."
         content.addView(transcript)
         transcript.text = prefs.getString("chat_history", "") ?: ""
+        transcript.setTextIsSelectable(true)
+        transcript.setOnClickListener {
+            pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
+        }
         messages = JSONArray()
         try {
             val savedMessages = JSONArray(prefs.getString("chat_messages", "[]") ?: "[]")
@@ -291,19 +309,26 @@ class MainActivity : Activity() {
         } catch (_: Exception) { messages = JSONArray() }
 
         val prompt = field("Напишіть повідомлення…").apply {
-            minLines = 3
+            minLines = 1
             maxLines = 5
             setTextColor(Color.WHITE)
-            setHintTextColor(0xffaaaaaa.toInt())
+            setHintTextColor(0xffaaa69c.toInt())
             setHorizontallyScrolling(false)
             isVerticalScrollBarEnabled = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
-            gravity = Gravity.TOP or Gravity.START
-            layoutParams = LinearLayout.LayoutParams(-1, dp(112)).apply { bottomMargin = dp(8) }
-            // Keep typing independent from transcript scrolling.
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            minHeight = dp(48)
+            maxHeight = dp(136)
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            backgroundTintList = null
+            // Keep the editor visible and scroll the conversation to its latest message.
             setOnFocusChangeListener { _, hasFocus ->
-                if (hasFocus) post { setSelection(text.length) }
+                if (hasFocus) {
+                    post { setSelection(text.length) }
+                    pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
+                }
             }
         }
         selectedAttachmentName = null
@@ -342,22 +367,69 @@ class MainActivity : Activity() {
         })
         content.addView(composerActions)
 
-        // Keep the composer fixed below the transcript, outside the scrolling area.
-        // Android can now resize the transcript while the editor remains visible above the keyboard.
+        // ChatGPT-style composer: fixed above the keyboard, with a rounded input pill and circular send control.
         val composerPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            setBackgroundColor(Color.rgb(18, 18, 18))
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            setBackgroundColor(Color.rgb(15, 15, 15))
+            clipChildren = false
+            clipToPadding = false
+        }
+        val inputPill = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(35, 35, 35))
+                setStroke(dp(1), Color.rgb(83, 72, 48))
+                cornerRadius = dp(25).toFloat()
+            }
+        }
+        val inputRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
         content.removeView(prompt)
         content.removeView(attachmentLabel)
         content.removeView(composerActions)
-        composerPanel.addView(prompt, LinearLayout.LayoutParams(-1, dp(104)).apply {
-            bottomMargin = dp(4)
+        val addControl = TextView(this).apply {
+            text = "+"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Додати вкладення"
+            setOnClickListener { plus.performClick() }
+        }
+        inputRow.addView(addControl, LinearLayout.LayoutParams(dp(44), dp(48)))
+        inputRow.addView(prompt, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginStart = dp(2)
+            marginEnd = dp(4)
         })
-        composerPanel.addView(attachmentLabel, LinearLayout.LayoutParams(-1, -2))
-        composerPanel.addView(composerActions, LinearLayout.LayoutParams(-1, dp(56)))
+        val sendControl = TextView(this).apply {
+            text = "↑"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(Color.BLACK)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(gold)
+            }
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Надіслати повідомлення"
+            setOnClickListener { send.performClick() }
+        }
+        inputRow.addView(sendControl, LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+            marginStart = dp(3)
+        })
+        inputPill.addView(inputRow, LinearLayout.LayoutParams(-1, -2))
+        attachmentLabel.setPadding(dp(14), dp(2), dp(14), dp(3))
+        inputPill.addView(attachmentLabel, LinearLayout.LayoutParams(-1, -2))
+        composerPanel.addView(inputPill, LinearLayout.LayoutParams(-1, -2))
         rootLayout?.addView(composerPanel, LinearLayout.LayoutParams(-1, -2))
+        // Keep the native send and attachment handlers, but hide the old duplicate button row.
+        composerActions.visibility = View.GONE
 
         plus.setOnClickListener {
             val popup = PopupMenu(this, plus)
