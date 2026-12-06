@@ -905,6 +905,19 @@ class MainActivity : Activity() {
         selectedImageUri?.let { uri -> try{contentResolver.openInputStream(uri)?.use{preview.setImageBitmap(BitmapFactory.decodeStream(it))}}catch(_:Exception){} }
         generatedImageBitmap?.let { preview.setImageBitmap(it) }
         action("＋ Додати фото з галереї") { openPicker("image/*",105) }
+        addText("ШВИДКІ СТИЛІ",14f,gold)
+        action("Портрет / фотореалізм") {
+            prompt.setText("Створи якісний фотореалістичний портрет на основі мого фото. Збережи впізнаваність обличчя, природні пропорції та вік; м'яке студійне світло, деталізована шкіра.")
+        }
+        action("Fashion / editorial") {
+            prompt.setText("Перетвори фото на професійну fashion-editorial зйомку: стильний одяг, елегантна поза, студійне освітлення, високоякісна журнальна естетика. Збережи особу та вік.")
+        }
+        action("Boudoir / білизна (не відверто)") {
+            prompt.setText("Створи елегантний boudoir-fashion образ у закритій стильній білизні або халаті, без оголення та інтимних деталей. Збережи особу, вік і природні пропорції; м'яке художнє світло.")
+        }
+        action("Художній портрет") {
+            prompt.setText("Перетвори фото на витончений художній портрет у стилі класичного живопису. Збережи впізнаваність обличчя, вік і природні пропорції.")
+        }
 
         val imageStatus = TextView(this).apply {
             setTextColor(gold); textSize = 13f; setPadding(dp(6),dp(8),dp(6),dp(8))
