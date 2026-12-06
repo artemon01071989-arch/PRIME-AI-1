@@ -1,6 +1,8 @@
 package ua.primeai.app
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
@@ -13,6 +15,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.net.URLEncoder
 
 class MainActivity : Activity() {
     private val gold = Color.rgb(233,185,73)
@@ -42,7 +45,7 @@ class MainActivity : Activity() {
         scroller.addView(content)
         root.addView(scroller, LinearLayout.LayoutParams(-1,0,1f))
         val nav = LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL }
-        listOf("Чат" to ::showHome, "Фото" to ::showImages, "Плагіни" to ::showPlugins, "Налаштування" to ::showSettings).forEach { (label, fn) ->
+        listOf("Чат" to ::showHome, "OSINT" to ::showOsint, "Фото" to ::showImages, "Плагіни" to ::showPlugins, "Налаштування" to ::showSettings).forEach { (label, fn) ->
             nav.addView(Button(this).apply { text=label; textSize=11f; setTextColor(gold); setOnClickListener { fn() } },
                 LinearLayout.LayoutParams(0,-2,1f))
         }
@@ -116,6 +119,67 @@ class MainActivity : Activity() {
             })
         }
     }
+
+    private fun showOsint() {
+        base("OSINT PRO • Публічний пошук")
+        addText("Універсальний пошук за номером, email, псевдонімом, ім'ям, доменом, IP-адресою або ключовими словами.", 15f)
+        val kind = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Автовизначення", "Номер телефону", "Електронна пошта", "Нікнейм / username", "Ім'я або назва", "Домен / сайт", "IP-адреса", "Ключові слова"))
+        }
+        content.addView(kind, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
+        val query = field("Введіть дані для пошуку…")
+        val source = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Усі публічні вебджерела", "Публічні Telegram-канали та групи", "Публічні соціальні мережі"))
+        }
+        content.addView(source, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
+        fun launchSearch(telegramOnly: Boolean = false) {
+            val raw = query.text.toString().trim()
+            if (raw.isBlank()) {
+                Toast.makeText(this, "Введіть дані для пошуку", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val selectedKind = kind.selectedItemPosition
+            val selectedSource = source.selectedItemPosition
+            val typeHint = when (selectedKind) {
+                1 -> "телефон номер"
+                2 -> "email електронна пошта"
+                3 -> "username nickname профіль"
+                4 -> "ім'я назва згадки"
+                5 -> "домен сайт"
+                6 -> "IP address"
+                7 -> ""
+                else -> "публічна інформація"
+            }
+            val baseQuery = when {
+                selectedKind == 1 -> "\"$raw\" (телефон OR номер OR contact OR scam)"
+                selectedKind == 2 -> "\"$raw\""
+                selectedKind == 3 -> "\"$raw\" (profile OR username OR соціальна мережа)"
+                selectedKind == 5 -> "\"$raw\""
+                selectedKind == 6 -> "\"$raw\" (IP OR address OR reputation)"
+                else -> "\"$raw\" $typeHint"
+            }
+            val finalQuery = when {
+                telegramOnly || selectedSource == 1 -> "$baseQuery (site:t.me OR site:telegram.me)"
+                selectedSource == 2 -> "$baseQuery (site:facebook.com OR site:instagram.com OR site:x.com OR site:reddit.com)"
+                else -> baseQuery
+            }
+            val encoded = URLEncoder.encode(finalQuery, "UTF-8")
+            val url = "https://www.google.com/search?q=$encoded"
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Не вдалося відкрити браузер", Toast.LENGTH_LONG).show()
+            }
+        }
+        action("Шукати у відкритих джерелах") { launchSearch(false) }
+        action("Шукати публічні Telegram-джерела") { launchSearch(true) }
+        addText("Що доступно зараз: формування пошукових запитів і відкриття результатів у браузері. Пошук охоплює лише матеріали, які індексуються пошуковими системами.", 13f, 0xffc9c1ad.toInt())
+        addText("Наступні етапи: пошук за зображенням, метадані файлів, офіційні API соцмереж, підключення власних акаунтів, збереження знахідок і звіти.", 13f)
+        addText("Приватні повідомлення доступні лише через дозволені механізми та в межах прав власника акаунта. Обхід авторизації, паролів або шифрування не підтримується.", 12f, 0xffc9c1ad.toInt())
+    }
+
     private fun showImages() {
         base("Фото та творчість")
         addText("Підготовка модуля генерації та редагування зображень.",17f,gold)
