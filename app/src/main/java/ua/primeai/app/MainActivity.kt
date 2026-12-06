@@ -45,7 +45,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
-        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         showHome()
     }
 
@@ -127,17 +127,6 @@ class MainActivity : Activity() {
         root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
         rootLayout = root
         setContentView(root)
-        // Android 15/16 may draw edge-to-edge; explicitly move the composer above the IME.
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            val imeBottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
-            } else {
-                0
-            }
-            view.setPadding(dp(8), dp(6), dp(8), dp(6) + imeBottom)
-            insets
-        }
-        root.requestApplyInsets()
     }
 
     private fun showAppMenu() {
@@ -351,21 +340,6 @@ class MainActivity : Activity() {
             isCursorVisible = true
             showSoftInputOnFocus = true
             isLongClickable = true
-            // Explicitly restore the native editable key listener.
-            keyListener = android.text.method.TextKeyListener.getInstance()
-            setOnTouchListener { view, event ->
-                if (event.action == android.view.MotionEvent.ACTION_DOWN) {
-                    view.isFocusableInTouchMode = true
-                    view.requestFocus()
-                } else if (event.action == android.view.MotionEvent.ACTION_UP) {
-                    view.post {
-                        val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                        imm.restartInput(view)
-                        imm.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-                    }
-                }
-                false
-            }
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(35, 35, 35))
                 setStroke(dp(2), Color.rgb(233, 185, 73))
@@ -373,16 +347,6 @@ class MainActivity : Activity() {
             }
             backgroundTintList = null
             includeFontPadding = true
-            // Keep the editor visible and scroll the conversation to its latest message.
-            setOnFocusChangeListener { _, hasFocus ->
-                if (hasFocus) {
-                    // Keep typed text high-contrast on the dark composer surface.
-                    setTextColor(Color.WHITE)
-                    setHintTextColor(0xffc9c1ad.toInt())
-                    post { setSelection(text.length) }
-                    pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
-                }
-            }
         }
         selectedAttachmentName = null
         val attachmentLabel = TextView(this).apply {
