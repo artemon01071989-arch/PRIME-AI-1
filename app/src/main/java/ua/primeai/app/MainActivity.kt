@@ -352,7 +352,7 @@ class MainActivity : Activity() {
             val raw=query.text.toString().trim()
             if(raw.isBlank()){Toast.makeText(this,"Введіть запит",Toast.LENGTH_SHORT).show();return@action}
             val hint=when(kind.selectedItemPosition){1->"телефон номер";2->"email";3->"username profile";4->"ім'я згадки";5->"домен сайт";6->"IP address";7->"";else->"публічна інформація"}
-            val q="\\"$raw\\" $hint"
+            val q="$raw $hint"
             val scoped=when(source.selectedItemPosition){1->"$q (site:t.me OR site:telegram.me)";2->"$q (site:facebook.com OR site:instagram.com OR site:x.com OR site:reddit.com)";else->q}
             try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/search?q="+URLEncoder.encode(scoped,"UTF-8"))))}catch(_:Exception){Toast.makeText(this,"Не вдалося відкрити браузер",Toast.LENGTH_LONG).show()}
         }
