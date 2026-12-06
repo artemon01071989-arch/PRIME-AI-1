@@ -114,6 +114,15 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    // Accept either the API base URL (/v1) or the complete chat endpoint.
+    private fun normalizeChatEndpoint(value: String): String {
+        val clean = value.trim().trimEnd('/')
+        return when {
+            clean.endsWith("/chat/completions") -> clean
+            else -> "$clean/chat/completions"
+        }
+    }
+
     private fun addText(value:String, size:Float=16f, color:Int=Color.WHITE) {
         content.addView(TextView(this).apply { text=value; textSize=size; setTextColor(color); setPadding(9,8,9,8) })
     }
@@ -162,6 +171,8 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(12), dp(10), dp(12))
             setBackgroundColor(panel)
         }
+        transcript.setTextIsSelectable(true)
+        transcript.contentDescription = "Історія чату. Натисніть і утримуйте текст, щоб виділити та скопіювати."
         content.addView(transcript)
         transcript.text = prefs.getString("chat_history", "") ?: ""
 
@@ -225,7 +236,8 @@ class MainActivity : Activity() {
         send.setOnClickListener {
             val question = prompt.text.toString().trim()
             if ((question.isEmpty() && selectedAttachmentName == null) || busy) return@setOnClickListener
-            val endpoint = prefs.getString("url", "")?.trim().orEmpty()
+            val endpointInput = prefs.getString("url", "")?.trim().orEmpty()
+            val endpoint = normalizeChatEndpoint(endpointInput)
             val model = prefs.getString("model", "")?.trim().orEmpty()
             val key = prefs.getString("key", "").orEmpty()
             if (endpoint.isBlank() || model.isBlank() || key.isBlank()) {
@@ -458,7 +470,7 @@ class MainActivity : Activity() {
     private fun showSettings() {
         base("Налаштування")
         addText("ONLINE API",17f,gold)
-        val url=field("Повна адреса API, наприклад https://…/v1/chat/completions").apply { setText(prefs.getString("url","") ?: "") }
+        val url=field("API URL: https://api.openai.com/v1 (або повний шлях /v1/chat/completions)").apply { setText(prefs.getString("url","") ?: "") }
         val model=field("Назва моделі").apply { setText(prefs.getString("model","") ?: "") }
         val key=field("API ключ",true).apply { setText(prefs.getString("key","") ?: "") }
         action("Зберегти налаштування") {
