@@ -50,14 +50,15 @@ class MainActivity : Activity() {
     }
 
     private fun base(title: String) {
-        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
             setPadding(dp(8), dp(6), dp(8), dp(6))
             clipToPadding = false
             clipChildren = false
-            isFocusableInTouchMode = true
+            isFocusable = false
+            isFocusableInTouchMode = false
         }
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -71,6 +72,8 @@ class MainActivity : Activity() {
             setTextColor(gold)
             setPadding(dp(10), dp(8), dp(14), dp(8))
             contentDescription = "Відкрити меню"
+            isClickable = true
+            isFocusable = true
             setOnClickListener { showAppMenu() }
         }
         topBar.addView(menuButton, LinearLayout.LayoutParams(dp(52), dp(48)))
@@ -87,6 +90,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(gold)
             contentDescription = "Новий чат"
+            isClickable = true
+            isFocusable = true
             setPadding(dp(10), dp(6), dp(10), dp(6))
             setOnClickListener {
                 prefs.edit().putString("chat_history", "").putString("chat_messages", "[]").apply()
@@ -391,36 +396,33 @@ class MainActivity : Activity() {
         content.removeView(prompt)
         content.removeView(attachmentLabel)
         content.removeView(composerActions)
-        val addControl = TextView(this).apply {
-            text = "+"
-            textSize = 28f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Додати вкладення"
-            setOnClickListener { plus.performClick() }
+        // Reuse the real buttons with their real click listeners; do not proxy clicks
+        // through detached/GONE views (performClick on those views may do nothing).
+        composerActions.removeView(plus)
+        composerActions.removeView(send)
+        plus.text = "+"
+        plus.textSize = 25f
+        plus.minWidth = dp(44)
+        plus.minHeight = dp(48)
+        plus.isClickable = true
+        plus.isFocusable = true
+        send.text = "↑"
+        send.textSize = 25f
+        send.minWidth = dp(44)
+        send.minHeight = dp(44)
+        send.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(gold)
         }
-        inputRow.addView(addControl, LinearLayout.LayoutParams(dp(44), dp(48)))
+        send.setTextColor(Color.BLACK)
+        send.isClickable = true
+        send.isFocusable = true
+        inputRow.addView(plus, LinearLayout.LayoutParams(dp(48), dp(48)))
         inputRow.addView(prompt, LinearLayout.LayoutParams(0, -2, 1f).apply {
             marginStart = dp(2)
             marginEnd = dp(4)
         })
-        val sendControl = TextView(this).apply {
-            text = "↑"
-            textSize = 27f
-            gravity = Gravity.CENTER
-            setTextColor(Color.BLACK)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(gold)
-            }
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Надіслати повідомлення"
-            setOnClickListener { send.performClick() }
-        }
-        inputRow.addView(sendControl, LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+        inputRow.addView(send, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
             marginStart = dp(3)
         })
         inputPill.addView(inputRow, LinearLayout.LayoutParams(-1, -2))
@@ -428,8 +430,8 @@ class MainActivity : Activity() {
         inputPill.addView(attachmentLabel, LinearLayout.LayoutParams(-1, -2))
         composerPanel.addView(inputPill, LinearLayout.LayoutParams(-1, -2))
         rootLayout?.addView(composerPanel, LinearLayout.LayoutParams(-1, -2))
-        // Keep the native send and attachment handlers, but hide the old duplicate button row.
-        composerActions.visibility = View.GONE
+        // Footer remains a direct child of the root, outside the conversation scroller.
+        composerPanel.isClickable = false
 
         plus.setOnClickListener {
             val popup = PopupMenu(this, plus)
