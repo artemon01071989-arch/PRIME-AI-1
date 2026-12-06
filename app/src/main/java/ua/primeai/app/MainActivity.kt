@@ -35,34 +35,93 @@ class MainActivity : Activity() {
     }
 
     private fun base(title: String) {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg); setPadding(14,8,14,8) }
-        root.addView(TextView(this).apply {
-            text = "◆ PRIME AI"; textSize = 25f; setTextColor(gold); gravity = Gravity.CENTER
-            setPadding(8,12,8,12)
-        })
-        val scroller = ScrollView(this)
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4,8,4,16) }
-        scroller.addView(content)
-        root.addView(scroller, LinearLayout.LayoutParams(-1,0,1f))
-        val nav = LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL }
-        listOf("Чат" to ::showHome, "OSINT" to ::showOsint, "Фото" to ::showImages, "Плагіни" to ::showPlugins, "Налаштування" to ::showSettings).forEach { (label, fn) ->
-            nav.addView(Button(this).apply { text=label; textSize=11f; setTextColor(gold); setOnClickListener { fn() } },
-                LinearLayout.LayoutParams(0,-2,1f))
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        root.addView(nav)
+        root.addView(TextView(this).apply {
+            text = "✦ PRIME AI"
+            textSize = 24f
+            setTextColor(gold)
+            gravity = Gravity.CENTER
+            setPadding(8, 10, 8, 8)
+        }, LinearLayout.LayoutParams(-1, -2))
+        root.addView(TextView(this).apply {
+            text = title
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(4, 2, 4, dp(8))
+        }, LinearLayout.LayoutParams(-1, -2))
+
+        // Large fixed menu at the top: two rows of easy-to-tap buttons.
+        val menu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(25, 25, 25))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        val rows = listOf(
+            listOf("Чат" to ::showHome, "OSINT" to ::showOsint, "Фото" to ::showImages),
+            listOf("Плагіни" to ::showPlugins, "Налаштування" to ::showSettings)
+        )
+        rows.forEach { rowItems ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            rowItems.forEach { (label, fn) ->
+                val b = Button(this).apply {
+                    text = label
+                    textSize = 14f
+                    isAllCaps = false
+                    setTextColor(gold)
+                    minHeight = dp(50)
+                    setPadding(dp(4), dp(6), dp(4), dp(6))
+                    setOnClickListener { fn() }
+                }
+                row.addView(b, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+                    setMargins(dp(3), dp(2), dp(3), dp(2))
+                })
+            }
+            menu.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+        root.addView(menu, LinearLayout.LayoutParams(-1, -2))
+
+        val scroller = ScrollView(this).apply {
+            isFillViewport = true
+            isSmoothScrollingEnabled = true
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        }
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(8), dp(4), dp(18))
+            isFocusableInTouchMode = true
+        }
+        scroller.addView(content, ScrollView.LayoutParams(-1, -2))
+        root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
-        addText(title,21f,gold)
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun addText(value:String, size:Float=16f, color:Int=Color.WHITE) {
         content.addView(TextView(this).apply { text=value; textSize=size; setTextColor(color); setPadding(9,8,9,8) })
     }
     private fun field(hint:String, secret:Boolean=false): EditText {
         return EditText(this).apply {
-            this.hint=hint; setTextColor(Color.WHITE); setHintTextColor(0xffaaaaaa.toInt())
-            setPadding(12,8,12,8); setBackgroundColor(panel)
-            if(secret) inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            content.addView(this, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
+            this.hint = hint
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xffaaaaaa.toInt())
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setBackgroundColor(panel)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isCursorVisible = true
+            showSoftInputOnFocus = true
+            textSize = 16f
+            minHeight = dp(52)
+            inputType = if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            content.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
     }
     private fun action(label:String, fn:()->Unit) {
