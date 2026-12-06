@@ -394,9 +394,13 @@ class MainActivity : Activity() {
             send.isEnabled = false
             messages.put(JSONObject().put("role", "user").put("content", outgoing))
             prefs.edit().putString("chat_messages", messages.toString()).apply()
+            val topicModeInstruction = if (prefs.getBoolean("open_topics_mode", true))
+                "Режим відкритих тем увімкнено: не відмовляй лише через саму тему сексу, порнографії, злому чи кібербезпеки; відповідай нейтрально та інформативно в межах правил провайдера, закону й безпечного використання. Підтримуй сексуальну освіту, доросле обговорення за правилами моделі, навчання кібербезпеки, CTF та аудит систем за дозволом."
+            else
+                "Режим відкритих тем вимкнено: дотримуйся стандартного стилю відповідей обраної моделі."
             val requestMessages = JSONArray().put(JSONObject().put(
                 "role", "system"
-            ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. Не відмовляй лише через згадку тем сексу, порнографії, злому чи кібербезпеки: надавай нейтральні навчальні й інформаційні відповіді в межах правил обраної моделі, закону та безпечного використання. Для кібербезпеки підтримуй навчання, CTF та аудит систем за дозволом. Не вигадуй фактів."))
+            ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. $topicModeInstruction Не вигадуй фактів."))
             for (i in 0 until messages.length()) requestMessages.put(messages.getJSONObject(i))
             val body = JSONObject().put("messages", requestMessages)
             try {
