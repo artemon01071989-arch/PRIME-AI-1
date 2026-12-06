@@ -424,7 +424,7 @@ class MainActivity : Activity() {
                 }
                 val hints = ArrayList<String>()
                 if (value.length < 12) hints.add("збільште довжину до 12+ символів")
-                if (!value.any { it.isLowerCase() && it.isUpperCase() }) hints.add("поєднайте великі та малі літери")
+                if (!value.any { it.isLowerCase() } || !value.any { it.isUpperCase() }) hints.add("поєднайте великі та малі літери")
                 if (!value.any { it.isDigit() }) hints.add("додайте цифри")
                 if (!value.any { !it.isLetterOrDigit() }) hints.add("додайте спеціальні символи")
                 passwordResult.text = "Оцінка: $level\nОрієнтовна ентропія: %.1f біт\nДовжина: %d символів\nРекомендації: %s\n\nОцінка приблизна; витоки та повторне використання не перевіряються.".format(java.util.Locale.US, entropy, value.length, if (hints.isEmpty()) "використовуйте унікальний пароль" else hints.joinToString("; "))
