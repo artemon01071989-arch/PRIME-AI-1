@@ -99,7 +99,7 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(8), dp(4), dp(18))
             isFocusableInTouchMode = true
         }
-        scroller.addView(content, ScrollView.LayoutParams(-1, -2))
+        scroller.addView(content, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
@@ -211,7 +211,7 @@ class MainActivity : Activity() {
             }
             val outgoing = buildString {
                 append(if (question.isBlank()) "Опрацюй вкладення" else question)
-                if (selectedAttachment != null) append("\nВибране вкладення: $selectedAttachment")
+                if (selectedAttachmentName != null) append("\nВибране вкладення: $selectedAttachmentName")
             }
             prompt.setText("")
             val updated = transcript.text.toString() + "\n\nВИ: " + outgoing + "\n\nPRIME AI: Думаю…"
