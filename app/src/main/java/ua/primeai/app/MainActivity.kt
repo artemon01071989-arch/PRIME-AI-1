@@ -55,58 +55,49 @@ class MainActivity : Activity() {
             setBackgroundColor(bg)
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        root.addView(TextView(this).apply {
-            text = "✦ PRIME AI"
-            textSize = 24f
-            setTextColor(gold)
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        }
+        val menuButton = TextView(this).apply {
+            text = "☰"
+            textSize = 27f
             gravity = Gravity.CENTER
-            setPadding(8, 10, 8, 8)
-        }, LinearLayout.LayoutParams(-1, -2))
+            setTextColor(gold)
+            setPadding(dp(10), dp(8), dp(14), dp(8))
+            contentDescription = "Відкрити меню"
+            setOnClickListener { showAppMenu() }
+        }
+        topBar.addView(menuButton, LinearLayout.LayoutParams(dp(52), dp(48)))
+        val brandTitle = TextView(this).apply {
+            text = "✦ PRIME AI"
+            textSize = 21f
+            setTextColor(gold)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        topBar.addView(brandTitle, LinearLayout.LayoutParams(0, -1, 1f))
+        val newChatButton = TextView(this).apply {
+            text = "＋"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(gold)
+            contentDescription = "Новий чат"
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener {
+                prefs.edit().putString("chat_history", "").apply()
+                showHome()
+            }
+        }
+        topBar.addView(newChatButton, LinearLayout.LayoutParams(dp(48), dp(48)))
+        root.addView(topBar, LinearLayout.LayoutParams(-1, dp(50)))
         root.addView(TextView(this).apply {
             text = title
-            textSize = 16f
-            setTextColor(Color.WHITE)
+            textSize = 14f
+            setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
-            setPadding(4, 2, 4, dp(8))
+            setPadding(4, 0, 4, dp(6))
         }, LinearLayout.LayoutParams(-1, -2))
-
-        // Fixed black-and-gold navigation with clear icons and large touch targets.
-        val menu = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(24, 22, 18))
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-        }
-        val rows = listOf(
-            listOf(Triple("💬", "ЧАТ", ::showHome), Triple("🔎", "OSINT", ::showOsint), Triple("🎨", "ФОТО", ::showImages)),
-            listOf(Triple("🧩", "ПЛАГІНИ", ::showPlugins), Triple("📱", "ВІДДАЛЕНО", ::showRemoteAccess), Triple("⚙️", "НАЛАШТУВАННЯ", ::showSettings)),
-            listOf(Triple("🛡️", "CYBER LAB", ::showCyberLab), Triple("🔐", "АНАЛІЗ", ::showAnalysis), Triple("📚", "НАВЧАННЯ", ::showLearning)),
-            listOf(Triple("🔗", "АКАУНТИ", ::showAccounts))
-        )
-        rows.forEach { rowItems ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            rowItems.forEach { item ->
-                val b = TextView(this).apply {
-                    text = item.first + "\n" + item.second
-                    textSize = 12f
-                    gravity = Gravity.CENTER
-                    setTextColor(gold)
-                    setPadding(dp(3), dp(5), dp(3), dp(5))
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(Color.rgb(38, 34, 25))
-                        setStroke(dp(1), Color.rgb(126, 94, 35))
-                        cornerRadius = dp(9).toFloat()
-                    }
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { item.third() }
-                }
-                row.addView(b, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
-                    setMargins(dp(3), dp(3), dp(3), dp(3))
-                })
-            }
-            menu.addView(row, LinearLayout.LayoutParams(-1, -2))
-        }
-        root.addView(menu, LinearLayout.LayoutParams(-1, -2))
 
         val scroller = ScrollView(this).apply {
             isFillViewport = true
@@ -125,6 +116,103 @@ class MainActivity : Activity() {
         root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
         rootLayout = root
         setContentView(root)
+    }
+
+    private fun showAppMenu() {
+        val dialog = android.app.Dialog(this)
+        val drawer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(18), dp(12), dp(14))
+            setBackgroundColor(Color.rgb(19, 19, 19))
+        }
+        drawer.addView(TextView(this).apply {
+            text = "✦ PRIME AI"
+            textSize = 23f
+            setTextColor(gold)
+            setPadding(dp(8), dp(8), dp(8), dp(18))
+        })
+        fun menuRow(label: String, description: String = "", onClick: () -> Unit) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(12), dp(11), dp(8), dp(11))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.rgb(30, 30, 30))
+                    cornerRadius = dp(10).toFloat()
+                }
+                setOnClickListener { dialog.dismiss(); onClick() }
+            }
+            item.addView(TextView(this).apply {
+                text = label
+                textSize = 16f
+                setTextColor(Color.WHITE)
+            })
+            if (description.isNotBlank()) item.addView(TextView(this).apply {
+                text = description
+                textSize = 12f
+                setTextColor(0xffb5b0a5.toInt())
+                setPadding(0, dp(3), 0, 0)
+            })
+            drawer.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+        }
+        menuRow("＋  Новий чат", "Почати чисту розмову") {
+            prefs.edit().putString("chat_history", "").apply()
+            showHome()
+        }
+        menuRow("⌕  Пошук у чаті", "Знайти текст у збереженій розмові") { showChatSearch() }
+        val divider = View(this).apply { setBackgroundColor(0xff49402d.toInt()) }
+        drawer.addView(divider, LinearLayout.LayoutParams(-1, dp(1)).apply {
+            topMargin = dp(5); bottomMargin = dp(12)
+        })
+        menuRow("💬  Чат", "AI-помічник") { showHome() }
+        menuRow("🔎  OSINT", "Пошук у відкритих і власних джерелах") { showOsint() }
+        menuRow("🎨  Фото та генерація", "Створення й обробка зображень") { showImages() }
+        menuRow("🧩  Плагіни", "Інтеграції та додаткові модулі") { showPlugins() }
+        menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }
+        menuRow("📊  Аналіз", "Аналіз тексту, файлів і даних") { showAnalysis() }
+        menuRow("📚  Навчання", "Пояснення та навчальні завдання") { showLearning() }
+        menuRow("🔗  Акаунти", "Підключені сервіси") { showAccounts() }
+        menuRow("📱  Віддалений доступ", "Власні пристрої та дозволені файли") { showRemoteAccess() }
+        val spacer = View(this)
+        drawer.addView(spacer, LinearLayout.LayoutParams(1, 0, 1f))
+        drawer.addView(View(this).apply { setBackgroundColor(0xff49402d.toInt()) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { bottomMargin = dp(10) })
+        menuRow("⚙  Налаштування", "Провайдери AI, ключі та параметри") { showSettings() }
+        dialog.setContentView(drawer)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
+            setGravity(Gravity.START)
+        }
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
+        dialog.window?.setGravity(Gravity.START)
+    }
+
+    private fun showChatSearch() {
+        val input = EditText(this).apply {
+            hint = "Знайти слово або фразу…"
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xffb5b0a5.toInt())
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Пошук у чаті")
+            .setView(input)
+            .setNegativeButton("Скасувати", null)
+            .setPositiveButton("Знайти") { _, _ ->
+                val term = input.text.toString().trim()
+                val history = prefs.getString("chat_history", "").orEmpty()
+                val matches = if (term.isBlank()) "" else history.lines()
+                    .filter { it.contains(term, ignoreCase = true) }
+                    .joinToString("\\n")
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Результати пошуку")
+                    .setMessage(if (matches.isBlank()) "Збігів не знайдено." else matches.take(5000))
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+            .show()
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
