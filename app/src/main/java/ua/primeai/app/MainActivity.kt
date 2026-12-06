@@ -330,13 +330,20 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data?.data == null) return
-        if (requestCode !in 101..105) return
+        if (requestCode !in 101..106) return
         val uri = data.data!!
         val name = try {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: uri.lastPathSegment ?: "вкладення"
         } catch (_: Exception) { uri.lastPathSegment ?: "вкладення" }
+        if (requestCode == 106) {
+            val imported = try { contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "" } catch (_:Exception) { "" }
+            if(imported.isBlank()){Toast.makeText(this,"Не вдалося прочитати TXT / JSON / HTML файл",Toast.LENGTH_LONG).show();return}
+            if(imported.length>500000){Toast.makeText(this,"Файл завеликий: ліміт 500 000 символів",Toast.LENGTH_LONG).show();return}
+            prefs.edit().putString("private_source_text",imported).putString("private_source_name",name).apply()
+            Toast.makeText(this,"Експорт збережено локально",Toast.LENGTH_LONG).show();showOsint();return
+        }
         if (requestCode == 105) {
             selectedImageUri = uri
             showImages()
@@ -365,31 +372,65 @@ class MainActivity : Activity() {
     }
 
     private fun showOsint() {
-        base("OSINT PRO • Пошук джерел")
-        addText("Окремо відкриті джерела та приватні джерела, підключені власником акаунта.",14f)
+        base("OSINT PRO • Пошук усередині PRIME AI")
+        addText("Результати вебпошуку показуються тут, без автоматичного запуску браузера.",14f)
         addText("ВІДКРИТІ ДЖЕРЕЛА",17f,gold)
         val kind=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Автовизначення","Телефон","Email","Нікнейм","Ім'я / назва","Домен","IP-адреса","Ключові слова")) }
         content.addView(kind)
         val query=field("Введіть дані для пошуку…")
-        val source=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Усі вебджерела","Публічний Telegram","Публічні соцмережі")) }
+        val source=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Усі вебджерела","Публічний Telegram","Публічні соцмережі","Форуми та новини")) }
         content.addView(source)
+        val results=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL}
+        content.addView(results)
         action("🔎 Шукати у відкритих джерелах") {
             val raw=query.text.toString().trim()
             if(raw.isBlank()){Toast.makeText(this,"Введіть запит",Toast.LENGTH_SHORT).show();return@action}
-            val hint=when(kind.selectedItemPosition){1->"телефон номер";2->"email";3->"username profile";4->"ім'я згадки";5->"домен сайт";6->"IP address";7->"";else->"публічна інформація"}
-            val q="$raw $hint"
-            val scoped=when(source.selectedItemPosition){1->"$q (site:t.me OR site:telegram.me)";2->"$q (site:facebook.com OR site:instagram.com OR site:x.com OR site:reddit.com)";else->q}
-            try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/search?q="+URLEncoder.encode(scoped,"UTF-8"))))}catch(_:Exception){Toast.makeText(this,"Не вдалося відкрити браузер",Toast.LENGTH_LONG).show()}
+            val hint=when(kind.selectedItemPosition){1->"телефон";2->"email";3->"username profile";4->"згадки";5->"домен";6->"IP address";else->""}
+            val q=when(source.selectedItemPosition){1->"$raw $hint site:t.me";2->"$raw $hint (site:facebook.com OR site:instagram.com OR site:x.com)";3->"$raw $hint (site:reddit.com OR site:forum OR site:news)";else->"$raw $hint"}.trim()
+            results.removeAllViews()
+            results.addView(TextView(this).apply{text="Шукаю…";setTextColor(gold)})
+            val url="https://html.duckduckgo.com/html/?q="+URLEncoder.encode(q,"UTF-8")
+            val req=Request.Builder().url(url).header("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36").build()
+            http.newCall(req).enqueue(object:Callback{
+                override fun onFailure(call:Call,e:IOException){runOnUiThread{results.removeAllViews();results.addView(TextView(this@MainActivity).apply{text="Помилка пошуку: ${e.localizedMessage}";setTextColor(Color.WHITE)})}}
+                override fun onResponse(call:Call,response:Response){
+                    val html=response.use{it.body?.string().orEmpty()}
+                    val found=ArrayList<Triple<String,String,String>>()
+                    try{org.jsoup.Jsoup.parse(html).select(".result").take(20).forEach{item->
+                        val a=item.selectFirst("a.result__a");val title=a?.text()?.trim().orEmpty();val href=a?.attr("href").orEmpty();val desc=item.selectFirst(".result__snippet")?.text()?.trim().orEmpty()
+                        if(title.isNotBlank()&&href.startsWith("http"))found.add(Triple(title,href,desc))
+                    }}catch(_:Exception){}
+                    runOnUiThread{
+                        results.removeAllViews()
+                        if(found.isEmpty())results.addView(TextView(this@MainActivity).apply{text="Немає результатів або пошуковик обмежив запити. Спробуйте пізніше.";setTextColor(Color.WHITE)})
+                        else found.forEachIndexed{n,item->
+                            val card=LinearLayout(this@MainActivity).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8));setBackgroundColor(panel)}
+                            card.addView(TextView(this@MainActivity).apply{text="${n+1}. ${item.first}";setTextColor(gold);textSize=15f})
+                            card.addView(TextView(this@MainActivity).apply{text=item.third.ifBlank{"Опис відсутній"};setTextColor(Color.WHITE);textSize=13f})
+                            card.addView(TextView(this@MainActivity).apply{text=item.second;setTextColor(0xff9db9e8.toInt());textSize=11f})
+                            card.setOnClickListener{try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.second)))}catch(_:Exception){}}
+                            results.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+                        }
+                    }
+                }
+            })
         }
         addText("ПРИВАТНІ / ЗАКРИТІ ДЖЕРЕЛА",17f,gold)
-        addText("Підключення власних акаунтів і чатів через офіційну авторизацію. Приватні повідомлення можна аналізувати лише в межах дозволів власника та можливостей API.",13f)
-        action("＋ Підключити власний акаунт") {
-            android.app.AlertDialog.Builder(this).setTitle("Підключення акаунтів")
-                .setMessage("Telegram, Google та інші сервіси можна буде підключити через офіційну авторизацію. Серверна частина OAuth/Telegram ще не налаштована, тому приватні чати в цій збірці не читаються. Не вводьте паролі чи коди входу в сторонні форми.")
-                .setPositiveButton("Зрозуміло",null).show()
+        addText("Імпортуйте власний експорт листування TXT / JSON / HTML. Файл індексується локально на телефоні. Пряме підключення приватних акаунтів потребує окремої офіційної інтеграції.",13f)
+        action("＋ Імпортувати власний експорт чату") { openPicker("text/*",106) }
+        addText("Локальне джерело: "+(prefs.getString("private_source_name","")?.ifBlank{"Не імпортовано"}?:"Не імпортовано"),13f,0xffc9c1ad.toInt())
+        val privateQuery=field("Пошук у моїх імпортованих чатах…")
+        val privateResults=TextView(this).apply{setTextColor(Color.WHITE);textSize=13f;setPadding(dp(10),dp(10),dp(10),dp(10));setBackgroundColor(panel);text="Результати локального пошуку з'являться тут."}
+        content.addView(privateResults)
+        action("🔐 Шукати у власних приватних даних"){
+            val term=privateQuery.text.toString().trim();val data=prefs.getString("private_source_text","").orEmpty()
+            if(term.isBlank()){privateResults.text="Введіть запит.";return@action}
+            if(data.isBlank()){privateResults.text="Спочатку імпортуйте власний експорт чату.";return@action}
+            val lower=data.lowercase();var pos=lower.indexOf(term.lowercase());val snippets=ArrayList<String>()
+            while(pos>=0&&snippets.size<25){val st=maxOf(0,pos-160);val en=minOf(data.length,pos+term.length+200);snippets.add("…"+data.substring(st,en).replace("\n"," ")+"…");pos=lower.indexOf(term.lowercase(),pos+term.length)}
+            privateResults.text=if(snippets.isEmpty())"Збігів не знайдено." else "Збігів: ${snippets.size}\n\n"+snippets.joinToString("\n\n────────\n\n")
         }
-        addText("Telegram — не підключено\nGoogle — не підключено\nІнші акаунти — не підключено",13f,0xffc9c1ad.toInt())
-        addText("Обхід паролів, двофакторного захисту, приватності груп або шифрування не підтримується. Сам номер телефону не відкриває доступ до чужого акаунта.",12f,0xffc9c1ad.toInt())
+        addText("Закриті чати інших людей без їхнього дозволу недоступні. Не вводьте паролі або коди входу у сторонні форми.",12f,0xffc9c1ad.toInt())
     }
 
     private fun showCyberLab() {
@@ -652,17 +693,16 @@ class MainActivity : Activity() {
     }
     private fun showSettings() {
         base("Налаштування")
-        addText("ONLINE API",17f,gold)
-        val url=field("API URL: https://api.openai.com/v1 (або повний шлях /v1/chat/completions)").apply { setText(prefs.getString("url","") ?: "") }
-        val model=field("Назва моделі").apply { setText(prefs.getString("model","") ?: "") }
-        val key=field("API ключ",true).apply { setText(prefs.getString("key","") ?: "") }
-        action("Зберегти налаштування") {
-            prefs.edit().putString("url",url.text.toString().trim()).putString("model",model.text.toString().trim()).putString("key",key.text.toString()).apply()
-            Toast.makeText(this,"Налаштування збережено на пристрої",Toast.LENGTH_SHORT).show()
-        }
-        addText("Ключ зберігається локально на телефоні. Не додавайте його до GitHub і не передавайте іншим.")
+        addText("БЕЗКОШТОВНИЙ ONLINE API • GROQ",17f,gold)
+        addText("Groq має безкоштовний тариф із лімітами. Створи власний ключ; спільний ключ не можна безпечно вбудувати у відкритий APK.",13f)
+        action("Отримати безкоштовний API-ключ Groq"){try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://console.groq.com/keys")))}catch(_:Exception){}}
+        val url=field("API URL").apply{setText(prefs.getString("url","https://api.groq.com/openai/v1")?:"https://api.groq.com/openai/v1")}
+        val model=field("Назва моделі").apply{setText(prefs.getString("model","openai/gpt-oss-120b")?:"openai/gpt-oss-120b")}
+        val key=field("Вставте власний Groq API ключ",true).apply{setText(prefs.getString("key","")?:"")}
+        action("Зберегти налаштування"){prefs.edit().putString("url",url.text.toString().trim()).putString("model",model.text.toString().trim()).putString("key",key.text.toString()).apply();Toast.makeText(this,"Збережено на пристрої",Toast.LENGTH_SHORT).show()}
+        addText("Ключ зберігається локально. Безкоштовний тариф має обмеження, а доступність моделей може змінюватися.")
         addText("OFFLINE",17f,gold)
-        addText("Локальна модель ще не встановлена. Для Moto G55 5G потрібна компактна модель, сумісна з Android та обсягом оперативної пам'яті.")
-        addText("Версія PRIME AI 0.2.0 • Українська мова • Вертикальний режим")
+        addText("Локальна модель ще не встановлена. Для роботи без API її потрібно додати окремо.")
+        addText("Версія PRIME AI 0.3.0 • Українська мова")
     }
-}
+}}
