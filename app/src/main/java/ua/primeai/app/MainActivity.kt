@@ -340,8 +340,8 @@ class MainActivity : Activity() {
             maxHeight = dp(136)
             // Isolated composer editor: high-contrast light surface avoids theme/IME
             // color-state conflicts; do not reuse the generic form-field helper here.
-            setTextColor(Color.BLACK)
-            setHintTextColor(Color.DKGRAY)
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xffc9c1ad.toInt())
             setHighlightColor(Color.rgb(233, 185, 73))
             textSize = 18f
             isEnabled = true
@@ -350,7 +350,7 @@ class MainActivity : Activity() {
             isCursorVisible = true
             showSoftInputOnFocus = true
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.WHITE)
+                setColor(Color.rgb(35, 35, 35))
                 setStroke(dp(2), Color.rgb(233, 185, 73))
                 cornerRadius = dp(16).toFloat()
             }
@@ -359,9 +359,9 @@ class MainActivity : Activity() {
             // Keep the editor visible and scroll the conversation to its latest message.
             setOnFocusChangeListener { _, hasFocus ->
                 if (hasFocus) {
-                    // The composer surface is white: keep typed text black on focus.
-                    setTextColor(Color.BLACK)
-                    setHintTextColor(Color.DKGRAY)
+                    // Keep typed text high-contrast on the dark composer surface.
+                    setTextColor(Color.WHITE)
+                    setHintTextColor(0xffc9c1ad.toInt())
                     post { setSelection(text.length) }
                     pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
                 }
