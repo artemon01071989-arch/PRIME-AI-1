@@ -126,6 +126,17 @@ class MainActivity : Activity() {
         root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
         rootLayout = root
         setContentView(root)
+        // Android 15/16 may draw edge-to-edge; explicitly move the composer above the IME.
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            val imeBottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
+            } else {
+                0
+            }
+            view.setPadding(dp(8), dp(6), dp(8), dp(6) + imeBottom)
+            insets
+        }
+        root.requestApplyInsets()
     }
 
     private fun showAppMenu() {
