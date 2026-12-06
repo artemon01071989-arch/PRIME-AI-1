@@ -74,7 +74,8 @@ class MainActivity : Activity() {
         val rows = listOf(
             listOf(Triple("💬", "ЧАТ", ::showHome), Triple("🔎", "OSINT", ::showOsint), Triple("🎨", "ФОТО", ::showImages)),
             listOf(Triple("🧩", "ПЛАГІНИ", ::showPlugins), Triple("📱", "ВІДДАЛЕНО", ::showRemoteAccess), Triple("⚙️", "НАЛАШТУВАННЯ", ::showSettings)),
-            listOf(Triple("🛡️", "CYBER LAB", ::showCyberLab), Triple("🔐", "АНАЛІЗ", ::showCyberLab), Triple("📚", "НАВЧАННЯ", ::showCyberLab))
+            listOf(Triple("🛡️", "CYBER LAB", ::showCyberLab), Triple("🔐", "АНАЛІЗ", ::showCyberLab), Triple("📚", "НАВЧАННЯ", ::showCyberLab)),
+            listOf(Triple("🔗", "АКАУНТИ", ::showAccounts))
         )
         rows.forEach { rowItems ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -691,6 +692,49 @@ class MainActivity : Activity() {
         }
         addText("Увага: кнопка додає запис модуля до списку, але не завантажує сторонній виконуваний код. Підключення Telegram та приватних джерел потребує серверної частини, якої поки немає.",12f,0xffc9c1ad.toInt())
     }
+    private fun showAccounts() {
+        base("Підключені акаунти")
+        addText("ПІДКЛЮЧЕННЯ СЕРВІСІВ",17f,gold)
+        addText("Підключайте лише власні акаунти. PRIME AI показуватиме статус підключення та доступні дозволені джерела.",13f)
+        addText("TELEGRAM • BOT API",16f,gold)
+        addText("Створіть бота через офіційний @BotFather та вставте токен. Це підключить саме бота, а не особисті приватні чати.",13f)
+        val botToken=field("Токен власного Telegram-бота",true).apply{setText(prefs.getString("telegram_bot_token","")?:"")}
+        val botStatus=TextView(this).apply{setTextColor(Color.WHITE);textSize=13f;text=prefs.getString("telegram_bot_name","")?.takeIf{it.isNotBlank()}?.let{"Підключено: @$it"}?:"Не підключено"}
+        content.addView(botStatus)
+        action("Підключити / перевірити Telegram-бота") {
+            val token=botToken.text.toString().trim()
+            if(token.isBlank()){Toast.makeText(this,"Вставте токен бота",Toast.LENGTH_SHORT).show();return@action}
+            val req=Request.Builder().url("https://api.telegram.org/bot$token/getMe").get().build()
+            http.newCall(req).enqueue(object:Callback{
+                override fun onFailure(call:Call,e:IOException){runOnUiThread{Toast.makeText(this@MainActivity,"Не вдалося перевірити Telegram: ${e.localizedMessage}",Toast.LENGTH_LONG).show()}}
+                override fun onResponse(call:Call,response:Response){
+                    val body=response.use{it.body?.string().orEmpty()}
+                    try{
+                        val json=JSONObject(body)
+                        if(json.optBoolean("ok")){
+                            val user=json.getJSONObject("result")
+                            val username=user.optString("username")
+                            prefs.edit().putString("telegram_bot_token",token).putString("telegram_bot_name",username).apply()
+                            runOnUiThread{botStatus.text="Підключено: @$username";Toast.makeText(this@MainActivity,"Telegram-бот успішно підключено",Toast.LENGTH_LONG).show()}
+                        }else runOnUiThread{Toast.makeText(this@MainActivity,"Telegram відхилив токен. Перевірте його у BotFather.",Toast.LENGTH_LONG).show()}
+                    }catch(_:Exception){runOnUiThread{Toast.makeText(this@MainActivity,"Не вдалося прочитати відповідь Telegram API",Toast.LENGTH_LONG).show()}}
+                }
+            })
+        }
+        action("Відключити Telegram-бота") {
+            prefs.edit().remove("telegram_bot_token").remove("telegram_bot_name").apply()
+            botToken.setText("");botStatus.text="Не підключено"
+        }
+        action("Відкрити @BotFather") { try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/BotFather")))}catch(_:Exception){} }
+        addText("ВАЖЛИВО: не надсилайте токен бота стороннім людям. Токен зберігається локально на цьому телефоні.",12f,0xffc9c1ad.toInt())
+        addText("ІНШІ СОЦІАЛЬНІ МЕРЕЖІ",17f,gold)
+        addText("Instagram / Facebook: потрібна Meta OAuth та налаштований застосунок Meta Developer. X: потрібен X Developer API. Discord: потрібен OAuth2-застосунок. Ці підключення ще не реалізовані в цій збірці — не показуємо їх як підключені.",13f)
+        action("Meta for Developers") { try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://developers.facebook.com/")))}catch(_:Exception){} }
+        action("X Developer Platform") { try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://developer.x.com/")))}catch(_:Exception){} }
+        action("Discord Developer Portal") { try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://discord.com/developers/applications")))}catch(_:Exception){} }
+        addText("Особистий Telegram-акаунт і приватні чати потребують окремої TDLib/Telegram API авторизації з підтвердженням входу. Bot API не надає доступу до історії приватних чатів користувача.",12f,0xffc9c1ad.toInt())
+    }
+
     private fun showSettings() {
         base("Налаштування")
         addText("БЕЗКОШТОВНИЙ ONLINE API • GROQ",17f,gold)
@@ -705,4 +749,4 @@ class MainActivity : Activity() {
         addText("Локальна модель ще не встановлена. Для роботи без API її потрібно додати окремо.")
         addText("Версія PRIME AI 0.3.0 • Українська мова")
     }
-}}
+}
