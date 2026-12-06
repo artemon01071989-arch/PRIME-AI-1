@@ -73,7 +73,8 @@ class MainActivity : Activity() {
         }
         val rows = listOf(
             listOf(Triple("💬", "ЧАТ", ::showHome), Triple("🔎", "OSINT", ::showOsint), Triple("🎨", "ФОТО", ::showImages)),
-            listOf(Triple("🧩", "ПЛАГІНИ", ::showPlugins), Triple("📱", "ВІДДАЛЕНО", ::showRemoteAccess), Triple("⚙️", "НАЛАШТУВАННЯ", ::showSettings))
+            listOf(Triple("🧩", "ПЛАГІНИ", ::showPlugins), Triple("📱", "ВІДДАЛЕНО", ::showRemoteAccess), Triple("⚙️", "НАЛАШТУВАННЯ", ::showSettings)),
+            listOf(Triple("🛡️", "CYBER LAB", ::showCyberLab), Triple("🔐", "АНАЛІЗ", ::showCyberLab), Triple("📚", "НАВЧАННЯ", ::showCyberLab))
         )
         rows.forEach { rowItems ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -389,6 +390,99 @@ class MainActivity : Activity() {
         }
         addText("Telegram — не підключено\nGoogle — не підключено\nІнші акаунти — не підключено",13f,0xffc9c1ad.toInt())
         addText("Обхід паролів, двофакторного захисту, приватності груп або шифрування не підтримується. Сам номер телефону не відкриває доступ до чужого акаунта.",12f,0xffc9c1ad.toInt())
+    }
+
+    private fun showCyberLab() {
+        base("CYBER LAB AI • Навчальна лабораторія")
+        addText("Безпечне навчання кібербезпеки на власних даних і тестових прикладах.", 14f)
+        addText("АНАЛІЗ СТІЙКОСТІ ПАРОЛЯ", 17f, gold)
+        val password = field("Введіть тестовий пароль для локального аналізу")
+        val passwordResult = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel)
+            text = "Результат аналізу з'явиться тут."
+        }
+        content.addView(passwordResult)
+        action("Перевірити стійкість") {
+            val value = password.text.toString()
+            if (value.isEmpty()) {
+                passwordResult.text = "Введіть тестовий пароль."
+            } else {
+                val pool = (if (value.any { it.isLowerCase() }) 26 else 0) +
+                    (if (value.any { it.isUpperCase() }) 26 else 0) +
+                    (if (value.any { it.isDigit() }) 10 else 0) +
+                    (if (value.any { !it.isLetterOrDigit() }) 33 else 0)
+                val entropy = value.length * (if (pool > 0) kotlin.math.ln(pool.toDouble()) / kotlin.math.ln(2.0) else 0.0)
+                val level = when {
+                    entropy < 28 -> "Дуже слабкий"
+                    entropy < 36 -> "Слабкий"
+                    entropy < 60 -> "Середній"
+                    entropy < 80 -> "Сильний"
+                    else -> "Дуже сильний"
+                }
+                val hints = ArrayList<String>()
+                if (value.length < 12) hints.add("збільште довжину до 12+ символів")
+                if (!value.any { it.isLowerCase() && it.isUpperCase() }) hints.add("поєднайте великі та малі літери")
+                if (!value.any { it.isDigit() }) hints.add("додайте цифри")
+                if (!value.any { !it.isLetterOrDigit() }) hints.add("додайте спеціальні символи")
+                passwordResult.text = "Оцінка: $level\nОрієнтовна ентропія: %.1f біт\nДовжина: %d символів\nРекомендації: %s\n\nОцінка приблизна; витоки та повторне використання не перевіряються.".format(java.util.Locale.US, entropy, value.length, if (hints.isEmpty()) "використовуйте унікальний пароль" else hints.joinToString("; "))
+            }
+        }
+        addText("АНАЛІЗ ХЕШІВ • SHA-256", 17f, gold)
+        val hashInput = field("Введіть власний текст або тестовий хеш")
+        val hashResult = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel)
+        }
+        content.addView(hashResult)
+        action("Обчислити SHA-256 / визначити формат") {
+            val value = hashInput.text.toString()
+            if (value.isBlank()) {
+                hashResult.text = "Введіть текст або хеш."
+            } else {
+                val isHex = value.matches(Regex("(?i)^[0-9a-f]+$"))
+                val format = if (!isHex) "Текст (не схожий на hex-хеш)" else when (value.length) {
+                    32 -> "Можливий MD5"
+                    40 -> "Можливий SHA-1"
+                    64 -> "Можливий SHA-256"
+                    128 -> "Можливий SHA-512"
+                    else -> "Hex-рядок; алгоритм не визначено"
+                }
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+                hashResult.text = "Формат: $format\nSHA-256 від введеного значення:\n$digest\n\nВизначення за довжиною не доводить алгоритм. Відновлення паролів не виконується."
+            }
+        }
+        addText("НАВЧАЛЬНА МОДЕЛЬ ПЕРЕБОРУ", 17f, gold)
+        val lengthField = field("Довжина тестового пароля (1–32)").apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText("8")
+        }
+        val charset = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Цифри (10 символів)", "Малі літери (26)", "Літери + цифри (36)", "Усі типові символи (95)"))
+        }
+        content.addView(charset)
+        val estimate = TextView(this).apply { setTextColor(Color.WHITE); textSize = 14f; setPadding(dp(10), dp(8), dp(10), dp(8)) }
+        content.addView(estimate)
+        action("Розрахувати простір комбінацій") {
+            val n = lengthField.text.toString().toIntOrNull()
+            if (n == null || n !in 1..32) {
+                estimate.text = "Вкажіть довжину від 1 до 32."
+            } else {
+                val alphabet = listOf(10, 26, 36, 95)[charset.selectedItemPosition]
+                val bits = n * (kotlin.math.ln(alphabet.toDouble()) / kotlin.math.ln(2.0))
+                val combinations = Math.pow(alphabet.toDouble(), n.toDouble())
+                estimate.text = "Набір символів: $alphabet\nКомбінацій: %.4e\nЕнтропія простору: %.1f біт\n\nЦе математична оцінка, реальний підбір не запускається.".format(java.util.Locale.US, combinations, bits)
+            }
+        }
+        addText("ПРАВИЛА ЛАБОРАТОРІЇ", 17f, gold)
+        addText("Працюйте лише з власними паролями, файлами та тестовими хешами. Не вводьте справжні паролі від важливих акаунтів. Модуль не підбирає паролі до облікових записів, не обходить шифрування та не атакує сторонні системи.", 13f)
     }
 
     private fun showRemoteAccess() {
