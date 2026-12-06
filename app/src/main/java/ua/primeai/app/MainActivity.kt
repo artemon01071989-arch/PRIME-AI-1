@@ -140,26 +140,29 @@ class MainActivity : Activity() {
     private fun field(hint:String, secret:Boolean=false): EditText {
         return EditText(this).apply {
             this.hint = hint
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xffaaaaaa.toInt())
+            // High-contrast editor styling: keep typed text visible on Android themes.
+            setTextColor(Color.rgb(255, 255, 255))
+            setHintTextColor(Color.rgb(190, 180, 160))
+            setHighlightColor(Color.rgb(126, 94, 35))
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            setBackgroundColor(panel)
             isFocusable = true
             isFocusableInTouchMode = true
             isCursorVisible = true
             showSoftInputOnFocus = true
-            textSize = 17f
+            textSize = 18f
             minHeight = dp(56)
             gravity = Gravity.TOP or Gravity.START
             setSingleLine(false)
+            setHorizontallyScrolling(false)
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             inputType = if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(panel)
-                setStroke(dp(1), Color.rgb(126, 94, 35))
+                setColor(Color.rgb(28, 28, 28))
+                setStroke(dp(2), Color.rgb(180, 135, 48))
                 cornerRadius = dp(10).toFloat()
             }
+            backgroundTintList = null
             setOnClickListener {
                 requestFocus()
                 post {
