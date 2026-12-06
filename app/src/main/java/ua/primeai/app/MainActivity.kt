@@ -160,7 +160,7 @@ class MainActivity : Activity() {
         }
         menuRow("＋  Новий чат", "Почати чисту розмову") {
             prefs.edit().putString("chat_history", "").putString("chat_messages", "[]").apply()
-            messages.clear()
+            messages = JSONArray()
             showHome()
         }
         menuRow("⌕  Пошук у чаті", "Знайти текст у збереженій розмові") { showChatSearch() }
@@ -284,11 +284,11 @@ class MainActivity : Activity() {
         transcript.contentDescription = "Історія чату. Натисніть і утримуйте текст, щоб виділити та скопіювати."
         content.addView(transcript)
         transcript.text = prefs.getString("chat_history", "") ?: ""
-        messages.clear()
+        messages = JSONArray()
         try {
             val savedMessages = JSONArray(prefs.getString("chat_messages", "[]") ?: "[]")
             for (i in 0 until savedMessages.length()) messages.put(savedMessages.getJSONObject(i))
-        } catch (_: Exception) { messages.clear() }
+        } catch (_: Exception) { messages = JSONArray() }
 
         val prompt = field("Напишіть повідомлення…").apply {
             minLines = 3
