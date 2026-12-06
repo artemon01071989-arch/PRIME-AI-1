@@ -523,6 +523,105 @@ class MainActivity : Activity() {
     private fun showSharedTools(sectionTitle: String, sectionIntro: String) {
         base(sectionTitle)
         addText(sectionIntro, 14f)
+        addText("СПІЛЬНИЙ AI-ІНСТРУМЕНТ", 17f, gold)
+        addText("Однаковий AI-аналіз доступний у Cyber Lab, Аналізі та Навчанні. Виберіть завдання й додайте власний текст, лог, конфігурацію або навчальний приклад.", 13f)
+        val taskMode = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf(
+                "Комплексний аналіз",
+                "Пояснити покроково",
+                "Знайти помилки та ризики",
+                "Порівняти два фрагменти",
+                "Підсумувати й виділити факти",
+                "Створити навчальний план",
+                "Перевірити конфігурацію / лог"
+            ))
+        }
+        content.addView(taskMode)
+        val taskInput = field("Вставте текст, лог, конфігурацію або запит…").apply {
+            minLines = 4
+            maxLines = 8
+            layoutParams = LinearLayout.LayoutParams(-1, dp(150)).apply { bottomMargin = dp(8) }
+        }
+        val taskOutput = TextView(this).apply {
+            text = "Результат AI-аналізу з'явиться тут."
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel)
+            setTextIsSelectable(true)
+        }
+        content.addView(taskOutput)
+        val runTask = Button(this).apply {
+            text = "▶ Виконати AI-завдання"
+            setTextColor(gold)
+            isAllCaps = false
+        }
+        content.addView(runTask, LinearLayout.LayoutParams(-1, dp(54)))
+        runTask.setOnClickListener {
+            val source = taskInput.text.toString().trim()
+            if (source.isBlank()) {
+                taskOutput.text = "Спочатку введіть текст або опис завдання."
+                return@setOnClickListener
+            }
+            if (source.length > 12000) {
+                taskOutput.text = "Занадто великий текст. Максимум — 12 000 символів за один запит."
+                return@setOnClickListener
+            }
+            if (busy) {
+                taskOutput.text = "Зачекайте: попередній AI-запит ще виконується."
+                return@setOnClickListener
+            }
+            val instruction = listOf(
+                "Виконай комплексний аналіз, відокрем факти від припущень і вкажи невизначеність.",
+                "Поясни матеріал покроково простою українською мовою, наведи навчальний приклад.",
+                "Знайди помилки, слабкі місця та ризики. Запропонуй безпечні способи виправлення.",
+                "Порівняй два фрагменти, покажи відмінності, переваги й недоліки.",
+                "Стисло підсумуй матеріал, виділи ключові факти та питання для перевірки.",
+                "Створи послідовний навчальний план від базового до просунутого рівня з практикою.",
+                "Проаналізуй конфігурацію або лог, поясни помилки й запропонуй безпечну діагностику."
+            )[taskMode.selectedItemPosition]
+            busy = true
+            runTask.isEnabled = false
+            taskOutput.text = "AI аналізує…"
+            val messages = JSONArray()
+                .put(JSONObject().put("role", "system").put("content", "Ти PRIME AI — український технічний аналітик і викладач. Працюй лише з даними, які користувач має право аналізувати. Не вигадуй результати перевірок, чітко позначай припущення та пояснюй обмеження. Для кібербезпеки надавай захисні й навчальні рекомендації для власних або явно дозволених систем."))
+                .put(JSONObject().put("role", "user").put("content", instruction + "\\n\\nМатеріал для роботи:\\n" + source))
+            val body = JSONObject().put("messages", messages)
+            val request = Request.Builder()
+                .url("https://udwbrzpezggyhtapihvq.supabase.co/functions/v1/prime-ai-gemini")
+                .header("Content-Type", "application/json")
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            http.newCall(request).enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    runOnUiThread {
+                        busy = false
+                        runTask.isEnabled = true
+                        taskOutput.text = "Помилка з'єднання: ${e.localizedMessage ?: "перевірте інтернет"}"
+                    }
+                }
+                override fun onResponse(call: Call, response: Response) {
+                    val code = response.code
+                    val raw = response.use { it.body?.string().orEmpty() }
+                    val answer = try {
+                        if (code !in 200..299) {
+                            val detail = try { JSONObject(raw).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                            "Помилка AI API ($code): ${detail?.takeIf { it.isNotBlank() } ?: raw.take(500)}"
+                        } else {
+                            val choices = JSONObject(raw).optJSONArray("choices")
+                            if (choices == null || choices.length() == 0) "AI не повернув результат."
+                            else choices.getJSONObject(0).getJSONObject("message").optString("content", "Порожня відповідь AI.")
+                        }
+                    } catch (e: Exception) { "Не вдалося прочитати відповідь: ${e.localizedMessage}" }
+                    runOnUiThread {
+                        busy = false
+                        runTask.isEnabled = true
+                        taskOutput.text = answer
+                    }
+                }
+            })
+        }
+        addText("ЛОКАЛЬНІ ІНСТРУМЕНТИ • працюють без AI-запиту", 16f, gold)
         addText("АНАЛІЗ СТІЙКОСТІ ПАРОЛЯ", 17f, gold)
         val password = field("Введіть тестовий пароль для локального аналізу")
         val passwordResult = TextView(this).apply {
