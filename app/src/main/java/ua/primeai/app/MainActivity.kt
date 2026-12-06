@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("prime_ai", MODE_PRIVATE) }
     private val http = OkHttpClient()
     private lateinit var content: LinearLayout
+    private var pageScroller: ScrollView? = null
     private val messages = JSONArray()
     private var busy = false
     private var selectedAttachmentName: String? = null
@@ -119,6 +120,7 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = false
         }
         scroller.addView(content, ViewGroup.LayoutParams(-1, -2))
+        pageScroller = scroller
         root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
@@ -201,6 +203,18 @@ class MainActivity : Activity() {
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
             gravity = Gravity.TOP or Gravity.START
             layoutParams = LinearLayout.LayoutParams(-1, dp(112)).apply { bottomMargin = dp(8) }
+            setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) window.decorView.postDelayed({
+                    pageScroller?.fullScroll(View.FOCUS_DOWN)
+                }, 250)
+            }
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+                    pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
+                }
+                override fun afterTextChanged(editable: android.text.Editable?) {}
+            })
         }
         selectedAttachmentName = null
         val attachmentLabel = TextView(this).apply {
