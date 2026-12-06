@@ -324,7 +324,8 @@ class MainActivity : Activity() {
             for (i in 0 until savedMessages.length()) messages.put(savedMessages.getJSONObject(i))
         } catch (_: Exception) { messages = JSONArray() }
 
-        val prompt = field("Напишіть повідомлення…").apply {
+        val prompt = EditText(this).apply {
+            hint = "Напишіть повідомлення…"
             minLines = 1
             maxLines = 5
             setTextColor(Color.WHITE)
@@ -337,9 +338,11 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(10), dp(14), dp(10))
             minHeight = dp(50)
             maxHeight = dp(136)
-            // Use an opaque editor surface and re-apply contrast after inputType setup.
-            setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFFCEC6B5.toInt())
+            // Isolated composer editor: high-contrast light surface avoids theme/IME
+            // color-state conflicts; do not reuse the generic form-field helper here.
+            setTextColor(Color.BLACK)
+            setHintTextColor(Color.DKGRAY)
+            setHighlightColor(Color.rgb(233, 185, 73))
             textSize = 18f
             isEnabled = true
             isFocusable = true
@@ -347,28 +350,12 @@ class MainActivity : Activity() {
             isCursorVisible = true
             showSoftInputOnFocus = true
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.rgb(43, 43, 43))
-                setStroke(dp(1), Color.rgb(105, 88, 56))
-                cornerRadius = dp(18).toFloat()
+                setColor(Color.WHITE)
+                setStroke(dp(2), Color.rgb(233, 185, 73))
+                cornerRadius = dp(16).toFloat()
             }
             backgroundTintList = null
-            // Force a readable native text appearance on Android 15/16 devices.
-            setTextAppearance(android.R.style.TextAppearance_Material_Body1)
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xFFCEC6B5.toInt())
-            setLinkTextColor(Color.WHITE)
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             includeFontPadding = true
-            // Re-apply contrast after Android input-method/theme updates.
-            addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
-                    setTextColor(Color.WHITE)
-                }
-                override fun afterTextChanged(editable: android.text.Editable?) {
-                    setTextColor(Color.WHITE)
-                }
-            })
             // Keep the editor visible and scroll the conversation to its latest message.
             setOnFocusChangeListener { _, hasFocus ->
                 if (hasFocus) {
