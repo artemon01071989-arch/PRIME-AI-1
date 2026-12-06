@@ -585,7 +585,7 @@ class MainActivity : Activity() {
             taskOutput.text = "AI аналізує…"
             val messages = JSONArray()
                 .put(JSONObject().put("role", "system").put("content", "Ти PRIME AI — український технічний аналітик і викладач. Працюй лише з даними, які користувач має право аналізувати. Не вигадуй результати перевірок, чітко позначай припущення та пояснюй обмеження. Для кібербезпеки надавай захисні й навчальні рекомендації для власних або явно дозволених систем."))
-                .put(JSONObject().put("role", "user").put("content", instruction + "\\n\\nМатеріал для роботи:\\n" + source))
+                .put(JSONObject().put("role", "user").put("content", instruction + "\n\nМатеріал для роботи:\n" + source))
             val body = JSONObject().put("messages", messages)
             val request = Request.Builder()
                 .url("https://udwbrzpezggyhtapihvq.supabase.co/functions/v1/prime-ai-gemini")
