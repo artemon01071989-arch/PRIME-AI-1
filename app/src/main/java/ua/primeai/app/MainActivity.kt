@@ -5,6 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.content.ContentValues
+import android.provider.MediaStore
+import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -29,6 +34,7 @@ class MainActivity : Activity() {
     private var busy = false
     private var selectedAttachmentName: String? = null
     private var attachmentStatusView: TextView? = null
+    private var selectedImageUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -299,14 +305,14 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data?.data == null) return
-        if (requestCode !in 101..104) return
+        if (requestCode !in 101..105) return
         val uri = data.data!!
         val name = try {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: uri.lastPathSegment ?: "вкладення"
         } catch (_: Exception) { uri.lastPathSegment ?: "вкладення" }
-        if (requestCode == 104) {
+        if (requestCode == 105) {\n            selectedImageUri = uri\n            showImages()\n            Toast.makeText(this, "Фото додано до студії", Toast.LENGTH_LONG).show()\n            return\n        }\n        if (requestCode == 104) {
             val stored = try { JSONArray(prefs.getString("remote_gallery_uris", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
             val chosenUris = ArrayList<Uri>()
             data.clipData?.let { clip -> for (i in 0 until clip.itemCount) chosenUris.add(clip.getItemAt(i).uri) } ?: chosenUris.add(uri)
@@ -328,63 +334,31 @@ class MainActivity : Activity() {
     }
 
     private fun showOsint() {
-        base("OSINT PRO • Публічний пошук")
-        addText("Універсальний пошук за номером, email, псевдонімом, ім'ям, доменом, IP-адресою або ключовими словами.", 15f)
-        val kind = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Автовизначення", "Номер телефону", "Електронна пошта", "Нікнейм / username", "Ім'я або назва", "Домен / сайт", "IP-адреса", "Ключові слова"))
+        base("OSINT PRO • Пошук джерел")
+        addText("Окремо відкриті джерела та приватні джерела, підключені власником акаунта.",14f)
+        addText("ВІДКРИТІ ДЖЕРЕЛА",17f,gold)
+        val kind=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Автовизначення","Телефон","Email","Нікнейм","Ім'я / назва","Домен","IP-адреса","Ключові слова")) }
+        content.addView(kind)
+        val query=field("Введіть дані для пошуку…")
+        val source=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Усі вебджерела","Публічний Telegram","Публічні соцмережі")) }
+        content.addView(source)
+        action("🔎 Шукати у відкритих джерелах") {
+            val raw=query.text.toString().trim()
+            if(raw.isBlank()){Toast.makeText(this,"Введіть запит",Toast.LENGTH_SHORT).show();return@action}
+            val hint=when(kind.selectedItemPosition){1->"телефон номер";2->"email";3->"username profile";4->"ім'я згадки";5->"домен сайт";6->"IP address";7->"";else->"публічна інформація"}
+            val q="\\"$raw\\" $hint"
+            val scoped=when(source.selectedItemPosition){1->"$q (site:t.me OR site:telegram.me)";2->"$q (site:facebook.com OR site:instagram.com OR site:x.com OR site:reddit.com)";else->q}
+            try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://www.google.com/search?q="+URLEncoder.encode(scoped,"UTF-8"))))}catch(_:Exception){Toast.makeText(this,"Не вдалося відкрити браузер",Toast.LENGTH_LONG).show()}
         }
-        content.addView(kind, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
-        val query = field("Введіть дані для пошуку…")
-        val source = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Усі публічні вебджерела", "Публічні Telegram-канали та групи", "Публічні соціальні мережі"))
+        addText("ПРИВАТНІ / ЗАКРИТІ ДЖЕРЕЛА",17f,gold)
+        addText("Підключення власних акаунтів і чатів через офіційну авторизацію. Приватні повідомлення можна аналізувати лише в межах дозволів власника та можливостей API.",13f)
+        action("＋ Підключити власний акаунт") {
+            android.app.AlertDialog.Builder(this).setTitle("Підключення акаунтів")
+                .setMessage("Telegram, Google та інші сервіси можна буде підключити через офіційну авторизацію. Серверна частина OAuth/Telegram ще не налаштована, тому приватні чати в цій збірці не читаються. Не вводьте паролі чи коди входу в сторонні форми.")
+                .setPositiveButton("Зрозуміло",null).show()
         }
-        content.addView(source, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
-        fun launchSearch(telegramOnly: Boolean = false) {
-            val raw = query.text.toString().trim()
-            if (raw.isBlank()) {
-                Toast.makeText(this, "Введіть дані для пошуку", Toast.LENGTH_SHORT).show()
-                return
-            }
-            val selectedKind = kind.selectedItemPosition
-            val selectedSource = source.selectedItemPosition
-            val typeHint = when (selectedKind) {
-                1 -> "телефон номер"
-                2 -> "email електронна пошта"
-                3 -> "username nickname профіль"
-                4 -> "ім'я назва згадки"
-                5 -> "домен сайт"
-                6 -> "IP address"
-                7 -> ""
-                else -> "публічна інформація"
-            }
-            val baseQuery = when {
-                selectedKind == 1 -> "\"$raw\" (телефон OR номер OR contact OR scam)"
-                selectedKind == 2 -> "\"$raw\""
-                selectedKind == 3 -> "\"$raw\" (profile OR username OR соціальна мережа)"
-                selectedKind == 5 -> "\"$raw\""
-                selectedKind == 6 -> "\"$raw\" (IP OR address OR reputation)"
-                else -> "\"$raw\" $typeHint"
-            }
-            val finalQuery = when {
-                telegramOnly || selectedSource == 1 -> "$baseQuery (site:t.me OR site:telegram.me)"
-                selectedSource == 2 -> "$baseQuery (site:facebook.com OR site:instagram.com OR site:x.com OR site:reddit.com)"
-                else -> baseQuery
-            }
-            val encoded = URLEncoder.encode(finalQuery, "UTF-8")
-            val url = "https://www.google.com/search?q=$encoded"
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            } catch (_: Exception) {
-                Toast.makeText(this, "Не вдалося відкрити браузер", Toast.LENGTH_LONG).show()
-            }
-        }
-        action("Шукати у відкритих джерелах") { launchSearch(false) }
-        action("Шукати публічні Telegram-джерела") { launchSearch(true) }
-        addText("Що доступно зараз: формування пошукових запитів і відкриття результатів у браузері. Пошук охоплює лише матеріали, які індексуються пошуковими системами.", 13f, 0xffc9c1ad.toInt())
-        addText("Наступні етапи: пошук за зображенням, метадані файлів, офіційні API соцмереж, підключення власних акаунтів, збереження знахідок і звіти.", 13f)
-        addText("Приватні повідомлення доступні лише через дозволені механізми та в межах прав власника акаунта. Обхід авторизації, паролів або шифрування не підтримується.", 12f, 0xffc9c1ad.toInt())
+        addText("Telegram — не підключено\nGoogle — не підключено\nІнші акаунти — не підключено",13f,0xffc9c1ad.toInt())
+        addText("Обхід паролів, двофакторного захисту, приватності груп або шифрування не підтримується. Сам номер телефону не відкриває доступ до чужого акаунта.",12f,0xffc9c1ad.toInt())
     }
 
     private fun showRemoteAccess() {
@@ -443,29 +417,114 @@ class MainActivity : Activity() {
         addText("Після налаштування сервера можна буде підключати власні пристрої один раз, а надалі працювати в межах збережених дозволів. Без прихованого доступу та без обходу блокування Android.", 13f, 0xffc9c1ad.toInt())
     }
 
-    private fun showImages() {
-        base("Фото та творчість")
-        addText("Підготовка модуля генерації та редагування зображень.",17f,gold)
-        addText("Плануються: текст → зображення, зміна фону, видалення об'єктів, покращення якості.")
-        addText("Стилі: фотореалізм • 3D • аніме • кіно • живопис • архітектура • реклама")
-        val prompt=field("Опишіть зображення або бажане редагування…")
-        action("Зберегти опис") {
-            prefs.edit().putString("last_image_prompt",prompt.text.toString()).apply()
-            Toast.makeText(this,"Опис збережено",Toast.LENGTH_SHORT).show()
-        }
-        addText("Генерація ще не підключена: потрібен окремий онлайн-сервіс або сумісна локальна модель.")
+    private fun imageEndpoint(baseUrl:String):String {
+        var clean=baseUrl.trim().trimEnd('/')
+        if(clean.endsWith("/chat/completions")) clean=clean.removeSuffix("/chat/completions")
+        return if(clean.endsWith("/v1")) "$clean/images/generations" else "$clean/v1/images/generations"
     }
+
+    private fun showImages() {
+        base("AI PHOTO STUDIO")
+        addText("Генерація зображень за описом і редагування фото з галереї.",16f,gold)
+        val prompt=field("Опишіть зображення або потрібне редагування…")
+        val preview=ImageView(this).apply { adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER;setBackgroundColor(panel) }
+        content.addView(preview,LinearLayout.LayoutParams(-1,dp(220)))
+        selectedImageUri?.let { uri -> try{contentResolver.openInputStream(uri)?.use{preview.setImageBitmap(BitmapFactory.decodeStream(it))}}catch(_:Exception){} }
+        var resultBitmap:Bitmap?=null
+        action("＋ Додати фото з галереї") { openPicker("image/*",105) }
+        action("Створити / редагувати зображення") {
+            val description=prompt.text.toString().trim()
+            if(description.isBlank()){Toast.makeText(this,"Опишіть зображення",Toast.LENGTH_LONG).show();return@action}
+            val key=prefs.getString("key","").orEmpty()
+            val baseUrl=prefs.getString("url","").orEmpty()
+            if(key.isBlank()||baseUrl.isBlank()){Toast.makeText(this,"Спочатку додайте API URL і ключ у Налаштуваннях",Toast.LENGTH_LONG).show();return@action}
+            val endpoint=imageEndpoint(baseUrl)
+            val requestBuilder=Request.Builder().url(if(selectedImageUri==null)endpoint else endpoint.replace("/images/generations","/images/edits")).header("Authorization","Bearer $key")
+            val body:RequestBody
+            try {
+                if(selectedImageUri==null){
+                    body=JSONObject().put("model","gpt-image-2.6-flare").put("prompt",description).put("size","1024x1024").put("n",1).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                    requestBuilder.header("Content-Type","application/json")
+                }else{
+                    val uri=selectedImageUri!!
+                    val bytes=contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IOException("Не вдалося прочитати фото")
+                    val mime=contentResolver.getType(uri)?:"image/jpeg"
+                    body=MultipartBody.Builder().setType(MultipartBody.FORM)
+                        .addFormDataPart("model","gpt-image-2.6-flare").addFormDataPart("prompt",description)
+                        .addFormDataPart("image",if(mime.contains("png"))"photo.png" else "photo.jpg",bytes.toRequestBody(mime.toMediaType())).build()
+                }
+            }catch(e:Exception){Toast.makeText(this,"Помилка фото: ${e.localizedMessage}",Toast.LENGTH_LONG).show();return@action}
+            val progress=ProgressBar(this).apply{isIndeterminate=true}
+            content.addView(progress)
+            http.newCall(requestBuilder.post(body).build()).enqueue(object:Callback{
+                override fun onFailure(call:Call,e:IOException){runOnUiThread{progress.visibility=View.GONE;Toast.makeText(this@MainActivity,"Помилка з'єднання: ${e.localizedMessage}",Toast.LENGTH_LONG).show()}}
+                override fun onResponse(call:Call,response:Response){
+                    val raw=response.body?.string().orEmpty()
+                    var error=""
+                    val bitmap=try{
+                        if(!response.isSuccessful)throw IOException("API ${response.code}: ${raw.take(350)}")
+                        val encoded=JSONObject(raw).getJSONArray("data").getJSONObject(0).getString("b64_json")
+                        val bytes=Base64.decode(encoded,Base64.DEFAULT)
+                        BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+                    }catch(e:Exception){error=e.message?:raw.take(300);null}
+                    runOnUiThread{
+                        progress.visibility=View.GONE
+                        if(bitmap!=null){
+                            resultBitmap=bitmap;preview.setImageBitmap(bitmap)
+                            action("Зберегти результат у галерею"){
+                                try{
+                                    val values=ContentValues().apply{put(MediaStore.Images.Media.DISPLAY_NAME,"PRIME_AI_${System.currentTimeMillis()}.png");put(MediaStore.Images.Media.MIME_TYPE,"image/png");put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/PRIME AI")}
+                                    val out=contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:throw IOException("Не вдалося створити файл")
+                                    contentResolver.openOutputStream(out)?.use{resultBitmap!!.compress(Bitmap.CompressFormat.PNG,100,it)}
+                                    Toast.makeText(this@MainActivity,"Збережено в Pictures/PRIME AI",Toast.LENGTH_LONG).show()
+                                }catch(e:Exception){Toast.makeText(this@MainActivity,"Помилка збереження: ${e.localizedMessage}",Toast.LENGTH_LONG).show()}
+                            }
+                            Toast.makeText(this@MainActivity,"Зображення готове",Toast.LENGTH_LONG).show()
+                        }else Toast.makeText(this@MainActivity,"Помилка генерації: $error",Toast.LENGTH_LONG).show()
+                    }
+                    response.close()
+                }
+            })
+        }
+        addText("Потрібен OpenAI API ключ із доступом до GPT Image та окремий API-баланс. Генерація має правила безпеки сервісу.",12f,0xffc9c1ad.toInt())
+    }
+
     private fun showPlugins() {
-        base("Менеджер плагінів")
-        addText("Керування сумісними розширеннями PRIME AI.",17f,gold)
-        addText("Поточний етап: підготовка безпечної системи модулів. Плагіни не отримуватимуть доступ до даних без окремого дозволу.")
-        listOf("Мережа","Файли, які ви обрали","Камера","Мікрофон").forEach { label ->
-            val row=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
-            row.addView(TextView(this).apply { text=label; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(0,-2,1f))
-            row.addView(TextView(this).apply { text="Не надано"; setTextColor(0xffaaaaaa.toInt()) })
+        base("Каталог плагінів")
+        addText("Додавайте модулі до локального списку PRIME AI. Для інтеграцій із приватними сервісами потрібна окрема авторизація.",13f)
+        val catalog=listOf(
+            Triple("chat","AI Chat","Чат із підключеним API"),
+            Triple("osint","OSINT Web","Пошук у відкритих вебджерелах"),
+            Triple("photo","AI Photo Studio","Генерація та редагування • потрібен Image API"),
+            Triple("telegram","Telegram Connector","Приватні акаунти через офіційну авторизацію • ще не підключено"),
+            Triple("files","File Analyzer","Аналіз вибраних файлів • функція обмежена"),
+            Triple("voice","Voice Assistant","Голосовий модуль • ще не підключено")
+        )
+        val installed=try{JSONArray(prefs.getString("plugins_installed","[]")?:"[]")}catch(_:Exception){JSONArray()}
+        addText("ДОДАНІ ПЛАГІНИ: ${installed.length()}",16f,gold)
+        for(i in 0 until installed.length()){
+            val id=installed.optString(i);val item=catalog.firstOrNull{it.first==id}?:continue
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+            row.addView(TextView(this).apply{text=item.second+"\nДодано";setTextColor(Color.WHITE)},LinearLayout.LayoutParams(0,-2,1f))
+            row.addView(Button(this).apply{text="Видалити";setOnClickListener{
+                val next=JSONArray();for(j in 0 until installed.length())if(installed.optString(j)!=id)next.put(installed.optString(j))
+                prefs.edit().putString("plugins_installed",next.toString()).apply();showPlugins()
+            }})
             content.addView(row)
         }
-        addText("Встановлення, оновлення та видалення модулів будуть доступні після реалізації перевірки підпису й дозволів.")
+        addText("КАТАЛОГ МОДУЛІВ",16f,gold)
+        catalog.forEach{item->
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(6),0,dp(6))}
+            row.addView(TextView(this).apply{text=item.second+"\n"+item.third;textSize=13f;setTextColor(Color.WHITE)},LinearLayout.LayoutParams(0,-2,1f))
+            val added=(0 until installed.length()).any{installed.optString(it)==item.first}
+            row.addView(Button(this).apply{text=if(added)"Додано" else "＋ Додати";isEnabled=!added;setOnClickListener{
+                val next=try{JSONArray(prefs.getString("plugins_installed","[]")?:"[]")}catch(_:Exception){JSONArray()}
+                next.put(item.first);prefs.edit().putString("plugins_installed",next.toString()).apply();showPlugins()
+            }})
+            content.addView(row)
+            content.addView(View(this).apply{setBackgroundColor(0xff403a2d.toInt())},LinearLayout.LayoutParams(-1,dp(1)))
+        }
+        addText("Увага: кнопка додає запис модуля до списку, але не завантажує сторонній виконуваний код. Підключення Telegram та приватних джерел потребує серверної частини, якої поки немає.",12f,0xffc9c1ad.toInt())
     }
     private fun showSettings() {
         base("Налаштування")
