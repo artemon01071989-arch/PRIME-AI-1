@@ -359,7 +359,9 @@ class MainActivity : Activity() {
             // Keep the editor visible and scroll the conversation to its latest message.
             setOnFocusChangeListener { _, hasFocus ->
                 if (hasFocus) {
-                    setTextColor(Color.WHITE)
+                    // The composer surface is white: keep typed text black on focus.
+                    setTextColor(Color.BLACK)
+                    setHintTextColor(Color.DKGRAY)
                     post { setSelection(text.length) }
                     pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
                 }
