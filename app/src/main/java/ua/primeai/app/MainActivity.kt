@@ -352,9 +352,27 @@ class MainActivity : Activity() {
                 cornerRadius = dp(18).toFloat()
             }
             backgroundTintList = null
+            // Force a readable native text appearance on Android 15/16 devices.
+            setTextAppearance(android.R.style.TextAppearance_Material_Body1)
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFFCEC6B5.toInt())
+            setLinkTextColor(Color.WHITE)
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            includeFontPadding = true
+            // Re-apply contrast after Android input-method/theme updates.
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+                    setTextColor(Color.WHITE)
+                }
+                override fun afterTextChanged(editable: android.text.Editable?) {
+                    setTextColor(Color.WHITE)
+                }
+            })
             // Keep the editor visible and scroll the conversation to its latest message.
             setOnFocusChangeListener { _, hasFocus ->
                 if (hasFocus) {
+                    setTextColor(Color.WHITE)
                     post { setSelection(text.length) }
                     pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
                 }
