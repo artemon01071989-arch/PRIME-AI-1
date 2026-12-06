@@ -4,91 +4,153 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import android.text.InputType
+import okhttp3.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
 
 class MainActivity : Activity() {
     private val gold = Color.rgb(233,185,73)
     private val bg = Color.rgb(15,15,15)
+    private val panel = Color.rgb(31,31,31)
     private val prefs by lazy { getSharedPreferences("prime_ai", MODE_PRIVATE) }
+    private val http = OkHttpClient()
     private lateinit var content: LinearLayout
+    private val messages = JSONArray()
+    private var busy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
         showHome()
     }
 
     private fun base(title: String) {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg); setPadding(20,18,20,18) }
-        val header = TextView(this).apply { text = "◆ PRIME AI"; textSize = 24f; setTextColor(gold); gravity = Gravity.CENTER; setPadding(8,14,8,18) }
-        root.addView(header)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg); setPadding(14,8,14,8) }
+        root.addView(TextView(this).apply {
+            text = "◆ PRIME AI"; textSize = 25f; setTextColor(gold); gravity = Gravity.CENTER
+            setPadding(8,12,8,12)
+        })
         val scroller = ScrollView(this)
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4,8,4,24) }
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4,8,4,16) }
         scroller.addView(content)
         root.addView(scroller, LinearLayout.LayoutParams(-1,0,1f))
-        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        listOf("Чат" to ::showHome, "Фото" to ::showImages, "Плагіни" to ::showPlugins, "Налаштування" to ::showSettings).forEach { (label, action) ->
-            nav.addView(Button(this).apply { text=label; setTextColor(gold); setOnClickListener { action() } }, LinearLayout.LayoutParams(0,-2,1f))
+        val nav = LinearLayout(this).apply { gravity=Gravity.CENTER; orientation=LinearLayout.HORIZONTAL }
+        listOf("Чат" to ::showHome, "Фото" to ::showImages, "Плагіни" to ::showPlugins, "Налаштування" to ::showSettings).forEach { (label, fn) ->
+            nav.addView(Button(this).apply { text=label; textSize=11f; setTextColor(gold); setOnClickListener { fn() } },
+                LinearLayout.LayoutParams(0,-2,1f))
         }
         root.addView(nav)
         setContentView(root)
-        addText(title, 21f, gold)
+        addText(title,21f,gold)
     }
 
     private fun addText(value:String, size:Float=16f, color:Int=Color.WHITE) {
-        content.addView(TextView(this).apply { text=value; textSize=size; setTextColor(color); setPadding(8,10,8,10) })
+        content.addView(TextView(this).apply { text=value; textSize=size; setTextColor(color); setPadding(9,8,9,8) })
     }
-    private fun field(hint:String, secret:Boolean=false): EditText = EditText(this).apply {
-        this.hint=hint; setTextColor(Color.WHITE); setHintTextColor(0xff999999.toInt())
-        if(secret) inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        content.addView(this)
+    private fun field(hint:String, secret:Boolean=false): EditText {
+        return EditText(this).apply {
+            this.hint=hint; setTextColor(Color.WHITE); setHintTextColor(0xffaaaaaa.toInt())
+            setPadding(12,8,12,8); setBackgroundColor(panel)
+            if(secret) inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            content.addView(this, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=8 })
+        }
     }
     private fun action(label:String, fn:()->Unit) {
         content.addView(Button(this).apply { text=label; setTextColor(gold); setOnClickListener { fn() } })
     }
-
     private fun showHome() {
         base("Ваш AI-помічник")
-        addText("Український AI-помічник у чорно-золотому стилі.",17f)
-        addText("ONLINE: підключення до сумісного AI API. OFFLINE: локальна модель, яку потрібно окремо завантажити.")
-        val prompt=field("Напишіть повідомлення…")
-        action("Надіслати") {
-            val q=prompt.text.toString().trim()
-            if(q.isEmpty()) Toast.makeText(this,"Введіть повідомлення",Toast.LENGTH_SHORT).show()
-            else {
-                addText("Ви: $q")
-                addText("Для відповіді ONLINE відкрийте Налаштування та вкажіть API URL, модель і ключ. Локальна модель ще не підключена.")
-                prompt.setText("")
+        addText("Ставте запитання українською. Для ONLINE-режиму вкажіть сумісний API у налаштуваннях.",15f)
+        val transcript = TextView(this).apply { textSize=15f; setTextColor(Color.WHITE); setPadding(10,12,10,12); setBackgroundColor(panel) }
+        content.addView(transcript)
+        val history = prefs.getString("chat_history","") ?: ""
+        transcript.text = history
+        val prompt = field("Напишіть повідомлення…")
+        val send = Button(this).apply { text="Надіслати"; setTextColor(gold) }
+        content.addView(send)
+        send.setOnClickListener {
+            val question=prompt.text.toString().trim()
+            if(question.isEmpty() || busy) return@setOnClickListener
+            val endpoint=prefs.getString("url","")?.trim().orEmpty()
+            val model=prefs.getString("model","")?.trim().orEmpty()
+            val key=prefs.getString("key","").orEmpty()
+            if(endpoint.isBlank() || model.isBlank() || key.isBlank()) {
+                Toast.makeText(this,"Спочатку заповніть API URL, модель і ключ у Налаштуваннях",Toast.LENGTH_LONG).show()
+                return@setOnClickListener
             }
+            prompt.setText("")
+            val updated = transcript.text.toString() + "\n\nВИ: " + question + "\n\nPRIME AI: Думаю…"
+            transcript.text=updated
+            busy=true; send.isEnabled=false
+            val body=JSONObject().put("model",model).put("messages",JSONArray().put(
+                JSONObject().put("role","system").put("content","Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів.")
+            ).put(JSONObject().put("role","user").put("content",question)))
+            val request=Request.Builder().url(endpoint).header("Authorization","Bearer $key")
+                .header("Content-Type","application/json")
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+            http.newCall(request).enqueue(object:Callback {
+                override fun onFailure(call:Call,e:IOException) { runOnUiThread {
+                    busy=false; send.isEnabled=true
+                    transcript.text=transcript.text.toString().replace("Думаю…","Помилка з'єднання: ${e.localizedMessage ?: "перевірте інтернет та API URL"}")
+                } }
+                override fun onResponse(call:Call,response:Response) {
+                    val raw=response.body?.string().orEmpty()
+                    val answer=try {
+                        if(!response.isSuccessful) "Помилка API (${response.code}): "+raw.take(500)
+                        else JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+                    } catch(_:Exception) { "Не вдалося прочитати відповідь сервера." }
+                    runOnUiThread {
+                        busy=false; send.isEnabled=true
+                        transcript.text=transcript.text.toString().replace("Думаю…",answer)
+                        prefs.edit().putString("chat_history",transcript.text.toString()).apply()
+                    }
+                    response.close()
+                }
+            })
         }
     }
     private fun showImages() {
-        base("Генерація та редагування фото")
-        addText("Генерація зображень потребує підключеного сервера або сумісної локальної моделі.")
-        val p=field("Опишіть зображення, яке хочете створити…")
-        action("Зберегти запит") { prefs.edit().putString("last_image_prompt",p.text.toString()).apply(); Toast.makeText(this,"Запит збережено",Toast.LENGTH_SHORT).show() }
-        addText("Стилі: фотореалізм • 3D • аніме • кіно • живопис • реклама")
+        base("Фото та творчість")
+        addText("Підготовка модуля генерації та редагування зображень.",17f,gold)
+        addText("Плануються: текст → зображення, зміна фону, видалення об'єктів, покращення якості.")
+        addText("Стилі: фотореалізм • 3D • аніме • кіно • живопис • архітектура • реклама")
+        val prompt=field("Опишіть зображення або бажане редагування…")
+        action("Зберегти опис") {
+            prefs.edit().putString("last_image_prompt",prompt.text.toString()).apply()
+            Toast.makeText(this,"Опис збережено",Toast.LENGTH_SHORT).show()
+        }
+        addText("Генерація ще не підключена: потрібен окремий онлайн-сервіс або сумісна локальна модель.")
     }
     private fun showPlugins() {
-        base("Менеджер розширень")
-        addText("Плагіни будуть підключатися лише через сумісний формат і з окремим підтвердженням дозволів.")
-        listOf("Доступ до мережі","Доступ до файлів, вибраних користувачем","Доступ до камери/мікрофона").forEach { label ->
-            val cb=CheckBox(this).apply { text=label; setTextColor(Color.WHITE); isChecked=false; isEnabled=false }
-            content.addView(cb)
+        base("Менеджер плагінів")
+        addText("Керування сумісними розширеннями PRIME AI.",17f,gold)
+        addText("Поточний етап: підготовка безпечної системи модулів. Плагіни не отримуватимуть доступ до даних без окремого дозволу.")
+        listOf("Мережа","Файли, які ви обрали","Камера","Мікрофон").forEach { label ->
+            val row=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
+            row.addView(TextView(this).apply { text=label; setTextColor(Color.WHITE) },LinearLayout.LayoutParams(0,-2,1f))
+            row.addView(TextView(this).apply { text="Не надано"; setTextColor(0xffaaaaaa.toInt()) })
+            content.addView(row)
         }
-        addText("Каталог плагінів та інсталяція модулів — наступний етап розробки.")
+        addText("Встановлення, оновлення та видалення модулів будуть доступні після реалізації перевірки підпису й дозволів.")
     }
     private fun showSettings() {
         base("Налаштування")
-        addText("Параметри ONLINE API")
-        val url=field("API URL (наприклад https://…/v1/chat/completions)").apply { setText(prefs.getString("url","") ?: "") }
+        addText("ONLINE API",17f,gold)
+        val url=field("Повна адреса API, наприклад https://…/v1/chat/completions").apply { setText(prefs.getString("url","") ?: "") }
         val model=field("Назва моделі").apply { setText(prefs.getString("model","") ?: "") }
         val key=field("API ключ",true).apply { setText(prefs.getString("key","") ?: "") }
         action("Зберегти налаштування") {
             prefs.edit().putString("url",url.text.toString().trim()).putString("model",model.text.toString().trim()).putString("key",key.text.toString()).apply()
-            Toast.makeText(this,"Збережено на пристрої",Toast.LENGTH_SHORT).show()
+            Toast.makeText(this,"Налаштування збережено на пристрої",Toast.LENGTH_SHORT).show()
         }
-        addText("Безпека: не передавайте API ключі стороннім. Для повноцінної ONLINE-відповіді потрібна реалізація мережевого клієнта та серверного захисту ключа.")
-        addText("Пристрій: Moto G55 5G. Розмір і швидкість OFFLINE-моделі залежать від її формату та пам’яті.")
+        addText("Ключ зберігається локально на телефоні. Не додавайте його до GitHub і не передавайте іншим.")
+        addText("OFFLINE",17f,gold)
+        addText("Локальна модель ще не встановлена. Для Moto G55 5G потрібна компактна модель, сумісна з Android та обсягом оперативної пам'яті.")
+        addText("Версія PRIME AI 0.2.0 • Українська мова • Вертикальний режим")
     }
 }
