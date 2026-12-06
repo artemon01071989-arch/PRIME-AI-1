@@ -27,6 +27,8 @@ class MainActivity : Activity() {
     private lateinit var content: LinearLayout
     private val messages = JSONArray()
     private var busy = false
+    private var selectedAttachmentName: String? = null
+    private var attachmentStatusView: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -141,13 +143,14 @@ class MainActivity : Activity() {
         transcript.text = prefs.getString("chat_history", "") ?: ""
 
         val prompt = field("Напишіть повідомлення…")
-        var selectedAttachment: String? = null
+        selectedAttachmentName = null
         val attachmentLabel = TextView(this).apply {
             text = "Файл не вибрано"
             textSize = 13f
             setTextColor(0xffc9c1ad.toInt())
             setPadding(dp(8), dp(3), dp(8), dp(5))
         }
+        attachmentStatusView = attachmentLabel
         content.addView(attachmentLabel)
 
         val composerActions = LinearLayout(this).apply {
@@ -198,7 +201,7 @@ class MainActivity : Activity() {
 
         send.setOnClickListener {
             val question = prompt.text.toString().trim()
-            if ((question.isEmpty() && selectedAttachment == null) || busy) return@setOnClickListener
+            if ((question.isEmpty() && selectedAttachmentName == null) || busy) return@setOnClickListener
             val endpoint = prefs.getString("url", "")?.trim().orEmpty()
             val model = prefs.getString("model", "")?.trim().orEmpty()
             val key = prefs.getString("key", "").orEmpty()
@@ -240,7 +243,7 @@ class MainActivity : Activity() {
                     response.close()
                 }
             })
-            selectedAttachment = null
+            selectedAttachmentName = null
             attachmentLabel.text = "Файл не вибрано"
         }
     }
@@ -268,12 +271,11 @@ class MainActivity : Activity() {
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: uri.lastPathSegment ?: "вкладення"
         } catch (_: Exception) { uri.lastPathSegment ?: "вкладення" }
+        selectedAttachmentName = name
+        attachmentStatusView?.text = "Вкладення: $name"
         Toast.makeText(this, "Вибрано: $name", Toast.LENGTH_LONG).show()
-        // Selected media is shown in the chat composer; binary upload/vision/video rendering
-        // requires a provider-specific API integration and is not falsely claimed here.
-        if (::content.isInitialized) {
-            addText("Вкладення вибрано: $name", 13f, gold)
-        }
+        // The picker selection is available in the composer. Actual binary upload,
+        // image understanding and video rendering require provider-specific integration.
     }
 
     private fun showOsint() {
