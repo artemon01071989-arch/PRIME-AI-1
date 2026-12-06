@@ -73,7 +73,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             rowItems.forEach { item ->
                 val b = TextView(this).apply {
-                    text = item.first + "\\n" + item.second
+                    text = item.first + "\n" + item.second
                     textSize = 12f
                     gravity = Gravity.CENTER
                     setTextColor(gold)
