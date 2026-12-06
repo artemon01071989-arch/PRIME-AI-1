@@ -67,7 +67,7 @@ class MainActivity : Activity() {
         }
         val rows = listOf(
             listOf(Triple("💬", "ЧАТ", ::showHome), Triple("🔎", "OSINT", ::showOsint), Triple("🎨", "ФОТО", ::showImages)),
-            listOf(Triple("🧩", "ПЛАГІНИ", ::showPlugins), Triple("⚙️", "НАЛАШТУВАННЯ", ::showSettings))
+            listOf(Triple("🧩", "ПЛАГІНИ", ::showPlugins), Triple("📱", "ВІДДАЛЕНО", ::showRemoteAccess), Triple("⚙️", "НАЛАШТУВАННЯ", ::showSettings))
         )
         rows.forEach { rowItems ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -287,18 +287,32 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data?.data == null) return
-        if (requestCode !in 101..103) return
+        if (requestCode !in 101..104) return
         val uri = data.data!!
         val name = try {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: uri.lastPathSegment ?: "вкладення"
         } catch (_: Exception) { uri.lastPathSegment ?: "вкладення" }
+        if (requestCode == 104) {
+            val stored = try { JSONArray(prefs.getString("remote_gallery_uris", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+            val chosenUris = ArrayList<Uri>()
+            data.clipData?.let { clip -> for (i in 0 until clip.itemCount) chosenUris.add(clip.getItemAt(i).uri) } ?: chosenUris.add(uri)
+            chosenUris.forEach { chosen ->
+                try {
+                    contentResolver.takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    if ((0 until stored.length()).none { stored.optString(it) == chosen.toString() }) stored.put(chosen.toString())
+                } catch (_: Exception) { }
+            }
+            prefs.edit().putString("remote_gallery_uris", stored.toString()).apply()
+            Toast.makeText(this, "Доступ до вибраних файлів збережено на цьому телефоні", Toast.LENGTH_LONG).show()
+            showRemoteAccess()
+            return
+        }
         selectedAttachmentName = name
         attachmentStatusView?.text = "Вкладення: $name"
         Toast.makeText(this, "Вибрано: $name", Toast.LENGTH_LONG).show()
-        // The picker selection is available in the composer. Actual binary upload,
-        // image understanding and video rendering require provider-specific integration.
+        // Selected binary content is not uploaded to the AI provider yet.
     }
 
     private fun showOsint() {
@@ -359,6 +373,62 @@ class MainActivity : Activity() {
         addText("Що доступно зараз: формування пошукових запитів і відкриття результатів у браузері. Пошук охоплює лише матеріали, які індексуються пошуковими системами.", 13f, 0xffc9c1ad.toInt())
         addText("Наступні етапи: пошук за зображенням, метадані файлів, офіційні API соцмереж, підключення власних акаунтів, збереження знахідок і звіти.", 13f)
         addText("Приватні повідомлення доступні лише через дозволені механізми та в межах прав власника акаунта. Обхід авторизації, паролів або шифрування не підтримується.", 12f, 0xffc9c1ad.toInt())
+    }
+
+    private fun showRemoteAccess() {
+        base("REMOTE PHONE ACCESS")
+        addText("Захищений доступ до власного телефона та вибраних файлів.", 17f, gold)
+        addText("Номер телефону використовується як ідентифікатор пристрою. Сам номер не відкриває доступ до телефона.", 14f)
+        val phone = field("Твій номер телефону").apply {
+            inputType = InputType.TYPE_CLASS_PHONE
+            setText(prefs.getString("remote_phone", "") ?: "")
+        }
+        action("Зберегти номер пристрою") {
+            val value = phone.text.toString().trim()
+            if (value.length < 7) {
+                Toast.makeText(this, "Вкажи коректний номер телефону", Toast.LENGTH_LONG).show()
+            } else {
+                prefs.edit().putString("remote_phone", value).apply()
+                Toast.makeText(this, "Номер збережено на цьому пристрої", Toast.LENGTH_LONG).show()
+            }
+        }
+        addText("ДОЗВОЛЕНІ ФАЙЛИ", 16f, gold)
+        addText("Вибери фотографії або документи, до яких дозволяєш доступ. Android збереже дозвіл лише на вибрані елементи.", 14f)
+        action("＋ Вибрати фото та файли") {
+            try {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, 104)
+            } catch (_: Exception) {
+                Toast.makeText(this, "Не вдалося відкрити галерею або файловий вибір", Toast.LENGTH_LONG).show()
+            }
+        }
+        val saved = try { JSONArray(prefs.getString("remote_gallery_uris", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        addText("Надано доступ до файлів: " + saved.length(), 14f, gold)
+        for (i in 0 until saved.length()) {
+            val uri = Uri.parse(saved.optString(i))
+            val label = try {
+                contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else uri.lastPathSegment
+                } ?: uri.lastPathSegment ?: "Файл"
+            } catch (_: Exception) { "Файл недоступний" }
+            addText("• " + label, 13f)
+        }
+        action("Відкликати всі дозволи до файлів") {
+            for (i in 0 until saved.length()) {
+                try { contentResolver.releasePersistableUriPermission(Uri.parse(saved.optString(i)), Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+            }
+            prefs.edit().putString("remote_gallery_uris", "[]").apply()
+            Toast.makeText(this, "Дозволи відкликано", Toast.LENGTH_SHORT).show()
+            showRemoteAccess()
+        }
+        addText("СТАН ВІДДАЛЕНОГО ПІДКЛЮЧЕННЯ", 16f, gold)
+        addText("Ще не підключено. Для реального доступу через інтернет потрібен захищений сервер-посередник, авторизація другого пристрою та шифрування з'єднання. Цієї серверної частини в поточному проєкті ще немає.", 14f)
+        addText("Після налаштування сервера можна буде підключати власні пристрої один раз, а надалі працювати в межах збережених дозволів. Без прихованого доступу та без обходу блокування Android.", 13f, 0xffc9c1ad.toInt())
     }
 
     private fun showImages() {
