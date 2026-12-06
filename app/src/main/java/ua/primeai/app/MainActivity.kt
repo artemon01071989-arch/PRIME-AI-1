@@ -59,30 +59,36 @@ class MainActivity : Activity() {
             setPadding(4, 2, 4, dp(8))
         }, LinearLayout.LayoutParams(-1, -2))
 
-        // Large fixed menu at the top: two rows of easy-to-tap buttons.
+        // Fixed black-and-gold navigation with clear icons and large touch targets.
         val menu = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(25, 25, 25))
+            setBackgroundColor(Color.rgb(24, 22, 18))
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
         val rows = listOf(
-            listOf("Чат" to ::showHome, "OSINT" to ::showOsint, "Фото" to ::showImages),
-            listOf("Плагіни" to ::showPlugins, "Налаштування" to ::showSettings)
+            listOf(Triple("💬", "ЧАТ", ::showHome), Triple("🔎", "OSINT", ::showOsint), Triple("🎨", "ФОТО", ::showImages)),
+            listOf(Triple("🧩", "ПЛАГІНИ", ::showPlugins), Triple("⚙️", "НАЛАШТУВАННЯ", ::showSettings))
         )
         rows.forEach { rowItems ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            rowItems.forEach { (label, fn) ->
-                val b = Button(this).apply {
-                    text = label
-                    textSize = 14f
-                    isAllCaps = false
+            rowItems.forEach { item ->
+                val b = TextView(this).apply {
+                    text = item.first + "\\n" + item.second
+                    textSize = 12f
+                    gravity = Gravity.CENTER
                     setTextColor(gold)
-                    minHeight = dp(50)
-                    setPadding(dp(4), dp(6), dp(4), dp(6))
-                    setOnClickListener { fn() }
+                    setPadding(dp(3), dp(5), dp(3), dp(5))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(Color.rgb(38, 34, 25))
+                        setStroke(dp(1), Color.rgb(126, 94, 35))
+                        cornerRadius = dp(9).toFloat()
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { item.third() }
                 }
-                row.addView(b, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
-                    setMargins(dp(3), dp(2), dp(3), dp(2))
+                row.addView(b, LinearLayout.LayoutParams(0, dp(58), 1f).apply {
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
                 })
             }
             menu.addView(row, LinearLayout.LayoutParams(-1, -2))
@@ -93,11 +99,13 @@ class MainActivity : Activity() {
             isFillViewport = true
             isSmoothScrollingEnabled = true
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            isFocusable = false
         }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), dp(8), dp(4), dp(18))
-            isFocusableInTouchMode = true
+            isFocusable = false
+            isFocusableInTouchMode = false
         }
         scroller.addView(content, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -120,11 +128,26 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = true
             isCursorVisible = true
             showSoftInputOnFocus = true
-            textSize = 16f
-            minHeight = dp(52)
+            textSize = 17f
+            minHeight = dp(56)
+            gravity = Gravity.TOP or Gravity.START
+            setSingleLine(false)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             inputType = if (secret) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            content.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+                else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(panel)
+                setStroke(dp(1), Color.rgb(126, 94, 35))
+                cornerRadius = dp(10).toFloat()
+            }
+            setOnClickListener {
+                requestFocus()
+                post {
+                    val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                    imm.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
+            content.addView(this, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(10) })
         }
     }
     private fun action(label:String, fn:()->Unit) {
