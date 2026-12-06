@@ -476,7 +476,10 @@ class MainActivity : Activity() {
                 "role", "system"
             ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. $topicModeInstruction Не вигадуй фактів."))
             for (i in 0 until messages.length()) requestMessages.put(messages.getJSONObject(i))
-            val body = JSONObject().put("messages", requestMessages)
+            val body = JSONObject()
+                .put("messages", requestMessages)
+                .put("provider", prefs.getString("ai_provider", "auto") ?: "auto")
+                .put("model", prefs.getString("ai_model", "") ?: "")
             try {
                 val request = Request.Builder().url(endpoint)
                     .header("Content-Type", "application/json")
@@ -1210,7 +1213,33 @@ class MainActivity : Activity() {
     private fun showSettings() {
         base("Налаштування")
         addText("ПІДКЛЮЧЕННЯ AI",17f,gold)
-        addText("ONLINE • Gemini через захищений сервер PRIME AI",14f,gold)
+        addText("ONLINE • мультипровайдерний AI через захищений сервер PRIME AI",14f,gold)
+        addText("Провайдер для нових повідомлень",14f,gold)
+        val providerIds = arrayOf("auto","openrouter","gemini","openai","groq","deepseek","mistral","xai","together","fireworks","cerebras","perplexity","novita","sambanova","anthropic")
+        val providerNames = arrayOf("Автоматично • усі налаштовані","OpenRouter • каталог моделей","Google Gemini","OpenAI","Groq","DeepSeek","Mistral","xAI","Together AI","Fireworks AI","Cerebras","Perplexity","Novita AI","SambaNova","Anthropic")
+        val providerSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, providerNames)
+            val saved = prefs.getString("ai_provider", "auto") ?: "auto"
+            setSelection(providerIds.indexOf(saved).coerceAtLeast(0))
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    prefs.edit().putString("ai_provider", providerIds[position]).apply()
+                }
+            }
+        }
+        content.addView(providerSpinner, LinearLayout.LayoutParams(-1, dp(52)))
+        addText("ID моделі (необов'язково). Для OpenRouter можна вказати, наприклад, openai/gpt-4.1-mini або anthropic/claude. Порожнє поле використовує модель за замовчуванням.",12f,0xffc9c1ad.toInt())
+        val modelField = field("ID моделі, наприклад openrouter/auto").apply {
+            setSingleLine(true)
+            setText(prefs.getString("ai_model", "") ?: "")
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        }
+        action("Зберегти модель") {
+            prefs.edit().putString("ai_model", modelField.text.toString().trim()).apply()
+            Toast.makeText(this, "Налаштування AI збережено", Toast.LENGTH_SHORT).show()
+        }
+        addText("Провайдери працюють лише після додавання відповідних API-ключів у Supabase Secrets. Один ключ OpenRouter відкриває каталог моделей багатьох постачальників; окремі ключі дають прямі підключення.",12f,0xffc9c1ad.toInt())
         val openTopics = Switch(this).apply {
             text = "Широкий режим тем (18+)"
             textSize = 16f
@@ -1222,8 +1251,8 @@ class MainActivity : Activity() {
         }
         content.addView(openTopics, LinearLayout.LayoutParams(-1, dp(54)))
         addText("У широкому режимі застосунок не додає власних тематичних заборон: можна ставити запитання про дорослі теми, здоров'я, політику, OSINT, програмування та кібербезпеку. Відповіді все одно залежать від правил підключеної AI-моделі та чинного законодавства.",12f,0xffc9c1ad.toInt())
-        addText("API URL, модель і ключ не потрібно вводити вручну. Додаток автоматично звертається до сервера Supabase; секретний ключ зберігається тільки на сервері.",13f)
-        addText("Статус: серверне підключення активне. Для відповідей Gemini адміністратор має додати GEMINI_API_KEY у Supabase Secrets.",12f,0xffc9c1ad.toInt())
+        addText("API-ключі не вводяться в APK і не зберігаються на телефоні. Їх потрібно додати в Supabase → Edge Functions → Secrets. Доступні адаптери: Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity, Novita, SambaNova та Anthropic.",12f,0xffc9c1ad.toInt())
+        addText("Автоматичний режим послідовно використовує лише тих провайдерів, чиї ключі реально налаштовані. Резервне перемикання спрацьовує при технічній недоступності або лімітах; правила кожної моделі залишаються чинними.",12f,0xffc9c1ad.toInt())
         addText("OFFLINE",17f,gold)
         addText("Локальна модель ще не встановлена. Без інтернету чат AI поки не працює.",13f)
         addText("Версія PRIME AI 0.4.0 • Українська мова")
