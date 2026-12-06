@@ -413,18 +413,20 @@ class MainActivity : Activity() {
             Thread {
                 val encoded = URLEncoder.encode(q, "UTF-8")
                 val engines = listOf(
-                    "https://www.google.com/search?q=$encoded&num=20",
+                    "https://html.duckduckgo.com/html/?q=$encoded",
                     "https://www.bing.com/search?q=$encoded&count=20",
-                    "https://lite.duckduckgo.com/lite/?q=$encoded"
+                    "https://www.google.com/search?q=$encoded&num=20"
                 )
                 val found = ArrayList<Triple<String,String,String>>()
                 val diagnostics = ArrayList<String>()
                 for (engineUrl in engines) {
-                    if (found.isNotEmpty()) break
+                    if (found.size >= 20) break
                     try {
                         val request = Request.Builder().url(engineUrl)
-                            .header("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
-                            .header("Accept-Language","uk-UA,uk;q=0.9,en;q=0.8")
+                            .header("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
+                            .header("Accept","text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                            .header("Accept-Language","uk-UA,uk;q=0.9,en-US;q=0.8,en;q=0.7")
+                            .header("Cache-Control","no-cache")
                             .build()
                         http.newCall(request).execute().use { response ->
                             val html = response.body?.string().orEmpty()
@@ -432,33 +434,32 @@ class MainActivity : Activity() {
                             if (!response.isSuccessful || html.isBlank()) return@use
                             val doc = org.jsoup.Jsoup.parse(html, engineUrl)
                             val candidates = when {
-                                engineUrl.contains("google.com") -> doc.select("div.MjjYud, div.g")
+                                engineUrl.contains("duckduckgo.com") -> doc.select(".result, .web-result, .results_links")
                                 engineUrl.contains("bing.com") -> doc.select("li.b_algo")
-                                else -> doc.select("tr")
+                                else -> doc.select("div.MjjYud, div.g")
                             }
                             for (block in candidates) {
-                                val a = block.selectFirst("a[href^=http]") ?: continue
+                                val a = block.selectFirst("a.result__a, a.result-link, h2 a, h3 a, a[href^=http]") ?: continue
                                 val title = a.text().trim()
                                 var href = a.absUrl("href").ifBlank { a.attr("href") }
-                                if (href.contains("google.com/url?")) {
-                                    val target = Uri.parse(href).getQueryParameter("q")
-                                    if (!target.isNullOrBlank()) href = target
-                                }
                                 if (href.contains("duckduckgo.com/l/?")) {
-                                    val target = Uri.parse(href).getQueryParameter("uddg")
-                                    if (!target.isNullOrBlank()) href = target
+                                    Uri.parse(href).getQueryParameter("uddg")?.takeIf { it.startsWith("http") }?.let { href = it }
                                 }
-                                val desc = block.selectFirst("div.VwiC3b, .b_caption p, .result-snippet, td")?.text()?.trim().orEmpty()
+                                if (href.contains("google.com/url?")) {
+                                    Uri.parse(href).getQueryParameter("q")?.takeIf { it.startsWith("http") }?.let { href = it }
+                                }
+                                val desc = block.selectFirst(".result__snippet, .b_caption p, .VwiC3b, .IsZvec, p")?.text()?.trim().orEmpty()
+                                val host = Uri.parse(href).host.orEmpty()
                                 if (title.length > 2 && href.startsWith("http") &&
-                                    !href.contains("google.com/search") && !href.contains("bing.com/search") &&
-                                    !href.contains("duckduckgo.com") && found.none { it.second == href }) {
+                                    !host.contains("google.") && !host.contains("bing.") &&
+                                    !host.contains("duckduckgo.") && found.none { it.second == href }) {
                                     found.add(Triple(title, href, desc))
                                 }
                                 if (found.size >= 20) break
                             }
                         }
                     } catch (e: Exception) {
-                        diagnostics.add("${Uri.parse(engineUrl).host}: ${e.javaClass.simpleName}")
+                        diagnostics.add("${Uri.parse(engineUrl).host}: ${e.javaClass.simpleName}: ${e.message?.take(90)}")
                     }
                 }
                 runOnUiThread {
