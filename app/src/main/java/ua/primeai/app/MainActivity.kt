@@ -32,6 +32,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("prime_ai", MODE_PRIVATE) }
     private val http = OkHttpClient()
     private lateinit var content: LinearLayout
+    private var rootLayout: LinearLayout? = null
     private var pageScroller: ScrollView? = null
     private val messages = JSONArray()
     private var busy = false
@@ -122,6 +123,7 @@ class MainActivity : Activity() {
         scroller.addView(content, ViewGroup.LayoutParams(-1, -2))
         pageScroller = scroller
         root.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
+        rootLayout = root
         setContentView(root)
     }
 
@@ -203,18 +205,10 @@ class MainActivity : Activity() {
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
             gravity = Gravity.TOP or Gravity.START
             layoutParams = LinearLayout.LayoutParams(-1, dp(112)).apply { bottomMargin = dp(8) }
+            // Keep typing independent from transcript scrolling.
             setOnFocusChangeListener { _, hasFocus ->
-                if (hasFocus) window.decorView.postDelayed({
-                    pageScroller?.fullScroll(View.FOCUS_DOWN)
-                }, 250)
+                if (hasFocus) post { setSelection(text.length) }
             }
-            addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
-                    pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
-                }
-                override fun afterTextChanged(editable: android.text.Editable?) {}
-            })
         }
         selectedAttachmentName = null
         val attachmentLabel = TextView(this).apply {
@@ -251,6 +245,23 @@ class MainActivity : Activity() {
             marginStart = dp(8)
         })
         content.addView(composerActions)
+
+        // Keep the composer fixed below the transcript, outside the scrolling area.
+        // Android can now resize the transcript while the editor remains visible above the keyboard.
+        val composerPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setBackgroundColor(Color.rgb(18, 18, 18))
+        }
+        content.removeView(prompt)
+        content.removeView(attachmentLabel)
+        content.removeView(composerActions)
+        composerPanel.addView(prompt, LinearLayout.LayoutParams(-1, dp(104)).apply {
+            bottomMargin = dp(4)
+        })
+        composerPanel.addView(attachmentLabel, LinearLayout.LayoutParams(-1, -2))
+        composerPanel.addView(composerActions, LinearLayout.LayoutParams(-1, dp(56)))
+        rootLayout?.addView(composerPanel, LinearLayout.LayoutParams(-1, -2))
 
         plus.setOnClickListener {
             val popup = PopupMenu(this, plus)
