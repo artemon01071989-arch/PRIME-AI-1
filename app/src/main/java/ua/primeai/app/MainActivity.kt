@@ -114,6 +114,7 @@ class MainActivity : Activity() {
             isSmoothScrollingEnabled = true
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             isFocusable = false
+            isFocusableInTouchMode = false
         }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -349,6 +350,22 @@ class MainActivity : Activity() {
             isFocusableInTouchMode = true
             isCursorVisible = true
             showSoftInputOnFocus = true
+            isLongClickable = true
+            // Explicitly restore the native editable key listener.
+            keyListener = android.text.method.TextKeyListener.getInstance()
+            setOnTouchListener { view, event ->
+                if (event.action == android.view.MotionEvent.ACTION_DOWN) {
+                    view.isFocusableInTouchMode = true
+                    view.requestFocus()
+                } else if (event.action == android.view.MotionEvent.ACTION_UP) {
+                    view.post {
+                        val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                        imm.restartInput(view)
+                        imm.showSoftInput(view, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                    }
+                }
+                false
+            }
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(35, 35, 35))
                 setStroke(dp(2), Color.rgb(233, 185, 73))
