@@ -312,7 +312,13 @@ class MainActivity : Activity() {
                 if (cursor.moveToFirst()) cursor.getString(0) else null
             } ?: uri.lastPathSegment ?: "вкладення"
         } catch (_: Exception) { uri.lastPathSegment ?: "вкладення" }
-        if (requestCode == 105) {\n            selectedImageUri = uri\n            showImages()\n            Toast.makeText(this, "Фото додано до студії", Toast.LENGTH_LONG).show()\n            return\n        }\n        if (requestCode == 104) {
+        if (requestCode == 105) {
+            selectedImageUri = uri
+            showImages()
+            Toast.makeText(this, "Фото додано до студії", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (requestCode == 104) {
             val stored = try { JSONArray(prefs.getString("remote_gallery_uris", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
             val chosenUris = ArrayList<Uri>()
             data.clipData?.let { clip -> for (i in 0 until clip.itemCount) chosenUris.add(clip.getItemAt(i).uri) } ?: chosenUris.add(uri)
