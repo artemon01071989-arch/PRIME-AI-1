@@ -390,54 +390,91 @@ class MainActivity : Activity() {
             val q=when(source.selectedItemPosition){1->"$raw $hint site:t.me";2->"$raw $hint (site:facebook.com OR site:instagram.com OR site:x.com)";3->"$raw $hint (site:reddit.com OR site:forum OR site:news)";else->"$raw $hint"}.trim()
             results.removeAllViews()
             results.addView(TextView(this).apply{text="Шукаю…";setTextColor(gold)})
-            val url="https://html.duckduckgo.com/html/?q="+URLEncoder.encode(q,"UTF-8")
-            val req=Request.Builder().url(url).header("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36").build()
-            http.newCall(req).enqueue(object:Callback{
-                override fun onFailure(call:Call,e:IOException){runOnUiThread{results.removeAllViews();results.addView(TextView(this@MainActivity).apply{text="Помилка пошуку: ${e.localizedMessage}";setTextColor(Color.WHITE)})}}
-                override fun onResponse(call:Call,response:Response){
-                    val html=response.use{it.body?.string().orEmpty()}
-                    val found=ArrayList<Triple<String,String,String>>()
+            Thread {
+                val encoded = URLEncoder.encode(q, "UTF-8")
+                val engines = listOf(
+                    "https://www.google.com/search?q=$encoded&num=20",
+                    "https://www.bing.com/search?q=$encoded&count=20",
+                    "https://lite.duckduckgo.com/lite/?q=$encoded"
+                )
+                val found = ArrayList<Triple<String,String,String>>()
+                val diagnostics = ArrayList<String>()
+                for (engineUrl in engines) {
+                    if (found.isNotEmpty()) break
                     try {
-                        val doc = org.jsoup.Jsoup.parse(html)
-                        val blocks = doc.select(".result, .web-result, [data-testid=result], .result__body")
-                        for (item in blocks) {
-                            val a = item.selectFirst("a.result__a, a[data-testid=result-title-a], a[href^=http]")
-                            val title = a?.text()?.trim().orEmpty()
-                            var href = a?.absUrl("href").orEmpty().ifBlank { a?.attr("href").orEmpty() }
-                            if (href.startsWith("//")) href = "https:$href"
-                            if (href.contains("duckduckgo.com/l/?")) {
-                                val target = Uri.parse(href).getQueryParameter("uddg")
-                                if (!target.isNullOrBlank()) href = target
+                        val request = Request.Builder().url(engineUrl)
+                            .header("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+                            .header("Accept-Language","uk-UA,uk;q=0.9,en;q=0.8")
+                            .build()
+                        http.newCall(request).execute().use { response ->
+                            val html = response.body?.string().orEmpty()
+                            diagnostics.add("${Uri.parse(engineUrl).host}: HTTP ${response.code}")
+                            if (!response.isSuccessful || html.isBlank()) return@use
+                            val doc = org.jsoup.Jsoup.parse(html, engineUrl)
+                            val candidates = when {
+                                engineUrl.contains("google.com") -> doc.select("div.MjjYud, div.g")
+                                engineUrl.contains("bing.com") -> doc.select("li.b_algo")
+                                else -> doc.select("tr")
                             }
-                            val desc = item.selectFirst(".result__snippet, [data-testid=result-snippet], .snippet")?.text()?.trim().orEmpty()
-                            if (title.isNotBlank() && href.startsWith("http") && found.none { it.second == href }) found.add(Triple(title, href, desc))
-                            if (found.size >= 20) break
-                        }
-                        if (found.isEmpty()) {
-                            doc.select("a[href^=http]").forEach { a ->
+                            for (block in candidates) {
+                                val a = block.selectFirst("a[href^=http]") ?: continue
                                 val title = a.text().trim()
-                                var href = a.absUrl("href")
-                                if (title.length > 8 && href.isNotBlank() && !href.contains("duckduckgo.com") && found.none { it.second == href }) {
-                                    found.add(Triple(title, href, "Знайдено у відкритій вебвидачі"))
+                                var href = a.absUrl("href").ifBlank { a.attr("href") }
+                                if (href.contains("google.com/url?")) {
+                                    val target = Uri.parse(href).getQueryParameter("q")
+                                    if (!target.isNullOrBlank()) href = target
                                 }
-                                if (found.size >= 20) return@forEach
+                                if (href.contains("duckduckgo.com/l/?")) {
+                                    val target = Uri.parse(href).getQueryParameter("uddg")
+                                    if (!target.isNullOrBlank()) href = target
+                                }
+                                val desc = block.selectFirst("div.VwiC3b, .b_caption p, .result-snippet, td")?.text()?.trim().orEmpty()
+                                if (title.length > 2 && href.startsWith("http") &&
+                                    !href.contains("google.com/search") && !href.contains("bing.com/search") &&
+                                    !href.contains("duckduckgo.com") && found.none { it.second == href }) {
+                                    found.add(Triple(title, href, desc))
+                                }
+                                if (found.size >= 20) break
                             }
                         }
-                    } catch (_: Exception) {}
-                    runOnUiThread{
-                        results.removeAllViews()
-                        if(found.isEmpty())results.addView(TextView(this@MainActivity).apply{text="Немає результатів або пошуковик обмежив запити. Спробуйте пізніше.";setTextColor(Color.WHITE)})
-                        else found.forEachIndexed{n,item->
-                            val card=LinearLayout(this@MainActivity).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(8),dp(10),dp(8));setBackgroundColor(panel)}
-                            card.addView(TextView(this@MainActivity).apply{text="${n+1}. ${item.first}";setTextColor(gold);textSize=15f})
-                            card.addView(TextView(this@MainActivity).apply{text=item.third.ifBlank{"Опис відсутній"};setTextColor(Color.WHITE);textSize=13f})
-                            card.addView(TextView(this@MainActivity).apply{text=item.second;setTextColor(0xff9db9e8.toInt());textSize=11f})
-                            card.setOnClickListener{try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.second)))}catch(_:Exception){}}
-                            results.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+                    } catch (e: Exception) {
+                        diagnostics.add("${Uri.parse(engineUrl).host}: ${e.javaClass.simpleName}")
+                    }
+                }
+                runOnUiThread {
+                    results.removeAllViews()
+                    if (found.isEmpty()) {
+                        results.addView(TextView(this@MainActivity).apply {
+                            text = "Не вдалося отримати вебрезультати. " + diagnostics.joinToString(" • ")
+                            setTextColor(Color.WHITE)
+                        })
+                    } else {
+                        results.addView(TextView(this@MainActivity).apply {
+                            text = "Знайдено: ${found.size} • Відкриті вебджерела"
+                            setTextColor(gold); textSize = 13f
+                        })
+                        found.forEachIndexed { n, item ->
+                            val card = LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(10),dp(8),dp(10),dp(8)); setBackgroundColor(panel)
+                            }
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = "${n+1}. ${item.first}"; setTextColor(gold); textSize = 15f
+                            })
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = item.third.ifBlank { "Опис відсутній" }; setTextColor(Color.WHITE); textSize = 13f
+                            })
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = item.second; setTextColor(0xff9db9e8.toInt()); textSize = 11f
+                            })
+                            card.setOnClickListener {
+                                try { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.second))) } catch (_: Exception) {}
+                            }
+                            results.addView(card,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(7) })
                         }
                     }
                 }
-            })
+            }.start()
         }
         addText("ПРИВАТНІ / ЗАКРИТІ ДЖЕРЕЛА",17f,gold)
         addText("Імпортуйте власний експорт листування TXT / JSON / HTML. Файл індексується локально на телефоні. Пряме підключення приватних акаунтів потребує окремої офіційної інтеграції.",13f)
