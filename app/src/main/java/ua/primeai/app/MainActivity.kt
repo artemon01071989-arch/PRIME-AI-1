@@ -588,61 +588,9 @@ class MainActivity : Activity() {
         var resultBitmap:Bitmap?=null
         action("＋ Додати фото з галереї") { openPicker("image/*",105) }
         action("Створити / редагувати зображення") {
-            val description=prompt.text.toString().trim()
-            if(description.isBlank()){Toast.makeText(this,"Опишіть зображення",Toast.LENGTH_LONG).show();return@action}
             Toast.makeText(this,"Генерація зображень ще не підключена до серверного API. Чат Gemini налаштовується окремо.",Toast.LENGTH_LONG).show()
-            return@action
-            val key=prefs.getString("key","").orEmpty()
-            val baseUrl=prefs.getString("url","").orEmpty()
-            val endpoint=imageEndpoint(baseUrl)
-            val requestBuilder=Request.Builder().url(if(selectedImageUri==null)endpoint else endpoint.replace("/images/generations","/images/edits")).header("Authorization","Bearer $key")
-            val body:RequestBody
-            try {
-                if(selectedImageUri==null){
-                    body=JSONObject().put("model","gpt-image-2.6-flare").put("prompt",description).put("size","1024x1024").put("n",1).toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                    requestBuilder.header("Content-Type","application/json")
-                }else{
-                    val uri=selectedImageUri!!
-                    val bytes=contentResolver.openInputStream(uri)?.use{it.readBytes()}?:throw IOException("Не вдалося прочитати фото")
-                    val mime=contentResolver.getType(uri)?:"image/jpeg"
-                    body=MultipartBody.Builder().setType(MultipartBody.FORM)
-                        .addFormDataPart("model","gpt-image-2.6-flare").addFormDataPart("prompt",description)
-                        .addFormDataPart("image",if(mime.contains("png"))"photo.png" else "photo.jpg",bytes.toRequestBody(mime.toMediaType())).build()
-                }
-            }catch(e:Exception){Toast.makeText(this,"Помилка фото: ${e.localizedMessage}",Toast.LENGTH_LONG).show();return@action}
-            val progress=ProgressBar(this).apply{isIndeterminate=true}
-            content.addView(progress)
-            http.newCall(requestBuilder.post(body).build()).enqueue(object:Callback{
-                override fun onFailure(call:Call,e:IOException){runOnUiThread{progress.visibility=View.GONE;Toast.makeText(this@MainActivity,"Помилка з'єднання: ${e.localizedMessage}",Toast.LENGTH_LONG).show()}}
-                override fun onResponse(call:Call,response:Response){
-                    val raw=response.body?.string().orEmpty()
-                    var error=""
-                    val bitmap=try{
-                        if(!response.isSuccessful)throw IOException("API ${response.code}: ${raw.take(350)}")
-                        val encoded=JSONObject(raw).getJSONArray("data").getJSONObject(0).getString("b64_json")
-                        val bytes=Base64.decode(encoded,Base64.DEFAULT)
-                        BitmapFactory.decodeByteArray(bytes,0,bytes.size)
-                    }catch(e:Exception){error=e.message?:raw.take(300);null}
-                    runOnUiThread{
-                        progress.visibility=View.GONE
-                        if(bitmap!=null){
-                            resultBitmap=bitmap;preview.setImageBitmap(bitmap)
-                            action("Зберегти результат у галерею"){
-                                try{
-                                    val values=ContentValues().apply{put(MediaStore.Images.Media.DISPLAY_NAME,"PRIME_AI_${System.currentTimeMillis()}.png");put(MediaStore.Images.Media.MIME_TYPE,"image/png");put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/PRIME AI")}
-                                    val out=contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:throw IOException("Не вдалося створити файл")
-                                    contentResolver.openOutputStream(out)?.use{resultBitmap!!.compress(Bitmap.CompressFormat.PNG,100,it)}
-                                    Toast.makeText(this@MainActivity,"Збережено в Pictures/PRIME AI",Toast.LENGTH_LONG).show()
-                                }catch(e:Exception){Toast.makeText(this@MainActivity,"Помилка збереження: ${e.localizedMessage}",Toast.LENGTH_LONG).show()}
-                            }
-                            Toast.makeText(this@MainActivity,"Зображення готове",Toast.LENGTH_LONG).show()
-                        }else Toast.makeText(this@MainActivity,"Помилка генерації: $error",Toast.LENGTH_LONG).show()
-                    }
-                    response.close()
-                }
-            })
         }
-        addText("Потрібен OpenAI API ключ із доступом до GPT Image та окремий API-баланс. Генерація має правила безпеки сервісу.",12f,0xffc9c1ad.toInt())
+        addText("Генерація зображень потребує окремого серверного Image API; зараз ця функція вимкнена.",12f,0xffc9c1ad.toInt())
     }
 
     private fun showPlugins() {
