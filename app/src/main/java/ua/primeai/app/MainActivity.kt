@@ -334,10 +334,23 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            minHeight = dp(48)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            minHeight = dp(50)
             maxHeight = dp(136)
-            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            // Use an opaque editor surface and re-apply contrast after inputType setup.
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFFCEC6B5.toInt())
+            textSize = 18f
+            isEnabled = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isCursorVisible = true
+            showSoftInputOnFocus = true
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(43, 43, 43))
+                setStroke(dp(1), Color.rgb(105, 88, 56))
+                cornerRadius = dp(18).toFloat()
+            }
             backgroundTintList = null
             // Keep the editor visible and scroll the conversation to its latest message.
             setOnFocusChangeListener { _, hasFocus ->
