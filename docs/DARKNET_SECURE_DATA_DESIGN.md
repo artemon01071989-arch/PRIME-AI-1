@@ -39,3 +39,12 @@ Use a supported Android Tor integration (for example, an explicitly configured l
 
 ## Device constraints
 The phone is the local server and should process data locally where feasible. Heavy AI models and large archives may exceed available memory/storage; provide model-size controls, background-job limits, cancellation, and clear resource warnings. External providers remain optional and require internet access and their own credentials.
+
+## Trusted sessions and reduced confirmation prompts
+- After the user completes the provider's official sign-in/consent flow, allow a persistent trusted connection for the exact scopes the provider granted.
+- Ask for confirmation once when connecting a new account or granting new scopes; do not ask again for routine reads/searches that remain within the saved scopes and user-configured source/folder allowlist.
+- Keep sensitive or irreversible actions behind a fresh confirmation: deleting or overwriting remote data, sharing/exporting data outside the device, changing permissions/scopes, publishing content, spending money, or initiating actions that affect other people.
+- Never suppress provider-required reauthentication, multi-factor authentication, consent screens, device unlock, or step-up verification. If a token expires or a provider revokes it, pause that connector and request normal reauthorization.
+- Offer a per-connector “trusted session” toggle, scope/folder allowlist, expiry setting, activity log, and immediate revoke/disconnect control.
+- Use least-privilege scopes, short-lived access tokens where supported, refresh tokens protected by Android Keystore-backed encryption, and never store raw passwords.
+- Do not implement password cracking, credential stuffing, session theft, MFA bypass, CAPTCHA bypass, exploit-based access, or access to accounts/storage without the owner's authorization.
