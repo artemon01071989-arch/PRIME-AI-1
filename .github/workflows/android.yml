@@ -78,7 +78,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -memory 2048 -cores 2
           emulator-boot-timeout: 600
           disable-animations: true
-          script: gradle --no-daemon connectedDebugAndroidTest
+          script: |
+            adb shell settings put global package_verifier_enable 0
+            adb shell settings put global verifier_verify_adb_installs 0
+            adb shell settings put global package_verifier_user_consent -1
+            adb shell settings put global verifier_timeout 10000
+            gradle --no-daemon connectedDebugAndroidTest
 
       - name: Upload emulator test reports
         if: always()
