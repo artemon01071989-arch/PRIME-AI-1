@@ -317,32 +317,32 @@ class MainActivity : Activity() {
             for (i in 0 until savedMessages.length()) messages.put(savedMessages.getJSONObject(i))
         } catch (_: Exception) { messages = JSONArray() }
 
+        // Native Android text editor. Keep the standard EditText touch/focus/IME
+        // pipeline; custom click/focus handlers can interfere with OEM keyboards.
         val prompt = EditText(this).apply {
             hint = "Напишіть повідомлення…"
-            minLines = 1
-            maxLines = 5
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xffaaa69c.toInt())
-            setHorizontallyScrolling(false)
-            isVerticalScrollBarEnabled = true
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            minHeight = dp(50)
-            maxHeight = dp(136)
-            // Isolated composer editor: high-contrast light surface avoids theme/IME
-            // color-state conflicts; do not reuse the generic form-field helper here.
             setTextColor(Color.WHITE)
             setHintTextColor(0xffc9c1ad.toInt())
             setHighlightColor(Color.rgb(233, 185, 73))
             textSize = 18f
+            minLines = 1
+            maxLines = 5
+            minHeight = dp(50)
+            maxHeight = dp(136)
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setSingleLine(false)
+            setHorizontallyScrolling(false)
+            isVerticalScrollBarEnabled = true
             isEnabled = true
             isFocusable = true
             isFocusableInTouchMode = true
             isCursorVisible = true
             showSoftInputOnFocus = true
             isLongClickable = true
+            setTextIsSelectable(false)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(Color.rgb(35, 35, 35))
                 setStroke(dp(2), Color.rgb(233, 185, 73))
@@ -350,30 +350,6 @@ class MainActivity : Activity() {
             }
             backgroundTintList = null
             includeFontPadding = true
-            // Keep the composer editable and visible when Android IME attaches.
-            setTextIsSelectable(false)
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xffc9c1ad.toInt())
-            backgroundTintList = null
-            isEnabled = true
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setOnClickListener {
-                requestFocus()
-                post {
-                    val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                    imm.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-                }
-            }
-            setOnFocusChangeListener { _, hasFocus ->
-                if (hasFocus) post {
-                    setTextColor(Color.WHITE)
-                    requestLayout()
-                    val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                    imm.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-                    pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
-                }
-            }
         }
         selectedAttachmentName = null
         val attachmentLabel = TextView(this).apply {
