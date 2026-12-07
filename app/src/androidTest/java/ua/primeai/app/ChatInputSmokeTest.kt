@@ -19,18 +19,21 @@ class ChatInputSmokeTest {
         val context = instrumentation.targetContext
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
         assertNotNull("PRIME AI launch activity was not found", launchIntent)
-        launchIntent!!.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        context.startActivity(launchIntent)
+
+        // Instrumentation targetContext is not an Activity; NEW_TASK is required.
+        launchIntent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        instrumentation.runOnMainSync {
+            context.startActivity(launchIntent)
+        }
 
         val device = UiDevice.getInstance(instrumentation)
-        val input = device.wait(Until.findObject(By.desc("Поле повідомлення")), 15_000)
+        val input = device.wait(Until.findObject(By.desc("Поле повідомлення")), 20_000)
         assertNotNull("Chat message field is not visible", input)
 
         input!!.click()
-        // Send characters through Android's input subsystem, not by calling EditText.setText().
         device.executeShellCommand("input text PRIME%stest%stext")
-        device.wait(Until.hasObject(By.text("PRIME test text")), 3_000)
-
+        val textAppeared = device.wait(Until.hasObject(By.text("PRIME test text")), 5_000)
+        assertEquals("Typed text must become visible in the chat field", true, textAppeared)
         assertEquals("Text typed through Android input must appear in the chat field",
             "PRIME test text", input.text)
     }
