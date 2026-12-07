@@ -27,7 +27,7 @@ class ChatInputSmokeTest {
         }
 
         val device = UiDevice.getInstance(instrumentation)
-        val input = device.wait(Until.findObject(By.desc("Поле повідомлення")), 20_000)
+        val input = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000)
         assertNotNull("Chat message field is not visible", input)
 
         input!!.click()
