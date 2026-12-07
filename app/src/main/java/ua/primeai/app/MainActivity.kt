@@ -848,6 +848,92 @@ class MainActivity : Activity() {
                 hashResult.text = "SHA-256:\n$hex\n\nХеш не є паролем і не дозволяє увійти в акаунт. Не хешуйте тут справжні секрети."
             }
         }
+
+        addText("4. ТЕСТ ДВОФАКТОРНОЇ АВТЕНТИФІКАЦІЇ (ЛОКАЛЬНИЙ)", 17f, gold)
+        addText("Навчальна симуляція одноразового коду. Код створюється тільки на цьому телефоні, діє 60 секунд і не пов'язаний з Instagram, Telegram чи будь-яким реальним акаунтом.", 13f, 0xffc9c1ad.toInt())
+        val otpInput = field("Введіть одноразовий код із симулятора")
+        val otpResult = TextView(this).apply {
+            text = "Спочатку згенеруйте тестовий код."
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(panel)
+        }
+        content.addView(otpResult, LinearLayout.LayoutParams(-1, -2))
+        var demoOtp: String? = null
+        var otpExpiresAt = 0L
+        var otpAttempts = 0
+        var otpLocked = false
+        action("ЗГЕНЕРУВАТИ ТЕСТОВИЙ КОД") {
+            demoOtp = "%06d".format(java.security.SecureRandom().nextInt(1000000))
+            otpExpiresAt = System.currentTimeMillis() + 60_000L
+            otpAttempts = 0
+            otpLocked = false
+            otpInput.text.clear()
+            otpResult.text = "ДЕМО-КОД: $demoOtp\nДіє 60 секунд. Це навчальний код, не код реального акаунта."
+        }
+        action("ПЕРЕВІРИТИ ТЕСТОВИЙ КОД") {
+            val expected = demoOtp
+            when {
+                otpLocked -> otpResult.text = "Симулятор заблоковано після 5 невдалих спроб. Згенеруйте новий код."
+                expected == null -> otpResult.text = "Спочатку згенеруйте тестовий код."
+                System.currentTimeMillis() > otpExpiresAt -> {
+                    demoOtp = null
+                    otpResult.text = "Термін дії коду минув. Згенеруйте новий."
+                }
+                otpInput.text.toString() == expected -> {
+                    demoOtp = null
+                    otpResult.text = "✓ Код прийнято. Навчальна перевірка 2FA успішна."
+                }
+                else -> {
+                    otpAttempts++
+                    if (otpAttempts >= 5) otpLocked = true
+                    otpResult.text = "Код не збігається. Спроба $otpAttempts/5." +
+                        if (otpLocked) " Симулятор заблоковано." else " Перевірте код і повторіть."
+                }
+            }
+        }
+
+        addText("5. САМООЦІНКА ЗАХИСТУ ОБЛІКОВОГО ЗАПИСУ", 17f, gold)
+        addText("Позначте те, що вже налаштовано у ваших акаунтах. PRIME AI підрахує ризики локально; жодних даних акаунта не запитує та не підключається до сервісів.", 13f, 0xffc9c1ad.toInt())
+        val securityChecks = listOf(
+            "Увімкнена двоетапна перевірка / 2FA",
+            "Пароль унікальний і не використовується на інших сайтах",
+            "Перевірені активні сеанси, невідомі завершені",
+            "Захищена пошта та номер для відновлення",
+            "Увімкнені сповіщення про нові входи"
+        )
+        val checkViews = securityChecks.map { label ->
+            android.widget.CheckBox(this).apply {
+                text = label
+                setTextColor(Color.WHITE)
+                buttonTintList = android.content.res.ColorStateList.valueOf(gold)
+                textSize = 14f
+                isChecked = false
+            }.also { content.addView(it) }
+        }
+        val auditResult = TextView(this).apply {
+            text = "Результат самооцінки з'явиться тут."
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(panel)
+        }
+        content.addView(auditResult, LinearLayout.LayoutParams(-1, -2))
+        action("ОЦІНИТИ РИЗИКИ ЗАХИСТУ") {
+            val done = checkViews.count { it.isChecked }
+            val missing = securityChecks.filterIndexed { index, _ -> !checkViews[index].isChecked }
+            val level = when {
+                done == 5 -> "НИЗЬКИЙ ЗА ОЗНАКАМИ САМООЦІНКИ"
+                done >= 3 -> "СЕРЕДНІЙ"
+                else -> "ПІДВИЩЕНИЙ"
+            }
+            auditResult.text = "Орієнтовний рівень ризику: $level ($done/5)\n" +
+                if (missing.isEmpty()) "Усі базові пункти позначені. Перевірте їх фактично в офіційних налаштуваннях." else
+                    "Що варто налаштувати або перевірити:\n" + missing.joinToString("\n") { "• $it" } +
+                    "\n\nЦе самооцінка, а не технічне сканування акаунта."
+        }
+
         addText("Важливо: модуль не обходить чужу авторизацію, не підбирає паролі до реальних сервісів і не читає приватні повідомлення. Для власного акаунта використовуйте офіційне відновлення доступу та дозволені інструменти безпеки.", 12f, 0xffc9c1ad.toInt())
     }
 
