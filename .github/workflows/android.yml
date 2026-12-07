@@ -11,6 +11,9 @@ jobs:
   android-emulator-test:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # Allow QEMU TCG when hosted runners do not expose KVM acceleration.
+      ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
