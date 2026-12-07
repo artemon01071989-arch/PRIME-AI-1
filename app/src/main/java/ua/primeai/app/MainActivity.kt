@@ -45,11 +45,13 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = bg
         window.navigationBarColor = bg
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         showHome()
     }
 
     private fun base(title: String) {
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -348,6 +350,13 @@ class MainActivity : Activity() {
             }
             backgroundTintList = null
             includeFontPadding = true
+            setTextIsSelectable(false)
+            setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) post {
+                    requestLayout()
+                    pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
+                }
+            }
         }
         selectedAttachmentName = null
         val attachmentLabel = TextView(this).apply {
