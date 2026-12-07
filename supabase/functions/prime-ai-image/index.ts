@@ -129,7 +129,7 @@ Deno.serve(async (req: Request) => {
         lastError = e;
         const status = Number(e?.status || 502);
         // Do not route policy/authentication errors to another provider.
-        if (![429, 500, 502, 503, 504].includes(status)) {
+        if (![402, 429, 500, 502, 503, 504].includes(status)) {
           console.log("PRIME_AI_IMAGE_OPENROUTER_ERROR", JSON.stringify({ status, message: String(e?.message || e).slice(0, 250) }));
           return reply(status, { error: { message: String(e?.message || e).slice(0, 700) } });
         }
