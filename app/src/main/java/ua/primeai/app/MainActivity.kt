@@ -350,10 +350,27 @@ class MainActivity : Activity() {
             }
             backgroundTintList = null
             includeFontPadding = true
+            // Keep the composer editable and visible when Android IME attaches.
             setTextIsSelectable(false)
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xffc9c1ad.toInt())
+            backgroundTintList = null
+            isEnabled = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setOnClickListener {
+                requestFocus()
+                post {
+                    val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                    imm.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                }
+            }
             setOnFocusChangeListener { _, hasFocus ->
                 if (hasFocus) post {
+                    setTextColor(Color.WHITE)
                     requestLayout()
+                    val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                    imm.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
                     pageScroller?.post { pageScroller?.fullScroll(View.FOCUS_DOWN) }
                 }
             }
