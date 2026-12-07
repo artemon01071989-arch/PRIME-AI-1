@@ -746,7 +746,102 @@ class MainActivity : Activity() {
         addText("Закриті чати інших людей без їхнього дозволу недоступні. Не вводьте паролі або коди входу у сторонні форми.",12f,0xffc9c1ad.toInt())
     }
 
-    private fun showCyberLab() = showSharedTools("CYBER LAB AI • Навчальна лабораторія", "Безпечні технічні перевірки на власних даних і тестових прикладах.")
+    private fun showCyberLab() {
+        base("PRIME AI • CYBER LAB")
+        addText("Локальна лабораторія для перевірки ВЛАСНИХ паролів і навчання. Введені значення обробляються лише на телефоні: модуль не надсилає їх у мережу та не зберігає.", 14f, 0xffc9c1ad.toInt())
+
+        addText("1. АУДИТ ВЛАСНОГО ПАРОЛЯ", 17f, gold)
+        val passwordInput = field("Введіть пароль для локальної перевірки", true)
+        val passwordResult = TextView(this).apply {
+            text = "Результат перевірки з'явиться тут."
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(panel)
+        }
+        content.addView(passwordResult, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        action("ПЕРЕВІРИТИ СТІЙКІСТЬ") {
+            val p = passwordInput.text?.toString().orEmpty()
+            if (p.isEmpty()) {
+                passwordResult.text = "Введіть пароль. Не використовуйте пароль від банку або критично важливого акаунта; для навчання краще взяти схожий тестовий приклад."
+            } else {
+                val lower = p.lowercase()
+                val checks = listOf(
+                    "Довжина не менше 12 символів" to (p.length >= 12),
+                    "Є великі та малі літери" to (p.any { it.isUpperCase() } && p.any { it.isLowerCase() }),
+                    "Є цифри" to p.any { it.isDigit() },
+                    "Є спеціальні символи" to p.any { !it.isLetterOrDigit() },
+                    "Не схожий на поширений пароль" to !(lower in listOf("password", "qwerty", "123456", "12345678", "admin", " letmein"))
+                )
+                val score = checks.count { it.second }
+                val level = when {
+                    p.length < 8 || score <= 1 -> "СЛАБКИЙ"
+                    score <= 3 -> "СЕРЕДНІЙ"
+                    else -> "СИЛЬНІШИЙ"
+                }
+                passwordResult.text = "Оцінка: $level ($score/5)\n" +
+                    checks.joinToString("\n") { (label, ok) -> (if (ok) "✓ " else "• ") + label } +
+                    "\n\nПорада: використовуйте унікальну парольну фразу з 4–5 випадкових слів, менеджер паролів і двофакторний захист. Це орієнтовна локальна оцінка, не гарантія безпеки."
+            }
+        }
+
+        addText("2. НАВЧАЛЬНИЙ СИМУЛЯТОР ВХОДУ", 17f, gold)
+        addText("Ізольований приклад працює тільки всередині додатка. Він не підключається до сайтів і не перевіряє реальні акаунти. Тестові дані: логін demo, пароль PrimeLab!2026.", 13f, 0xffc9c1ad.toInt())
+        val demoUser = field("Тестовий логін")
+        val demoPassword = field("Тестовий пароль", true)
+        val demoResult = TextView(this).apply {
+            text = "Стан тестового стенду: готовий."
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(panel)
+        }
+        content.addView(demoResult, LinearLayout.LayoutParams(-1, -2))
+        var failedAttempts = 0
+        var demoLocked = false
+        action("ПЕРЕВІРИТИ ТЕСТОВИЙ ВХІД") {
+            if (demoLocked) {
+                demoResult.text = "Тестовий стенд заблокований після 5 невдалих спроб. Натисніть «Скинути симулятор»."
+            } else if (demoUser.text.toString() == "demo" && demoPassword.text.toString() == "PrimeLab!2026") {
+                demoResult.text = "Успішний тестовий вхід. Навчальний стенд підтвердив правильні тестові дані."
+                failedAttempts = 0
+            } else {
+                failedAttempts++
+                if (failedAttempts >= 5) demoLocked = true
+                demoResult.text = "Невірні тестові дані. Спроба $failedAttempts/5. " +
+                    if (demoLocked) "Стенд заблоковано." else "Після 5 помилок стенд заблокується."
+            }
+        }
+        action("СКИНУТИ СИМУЛЯТОР") {
+            failedAttempts = 0
+            demoLocked = false
+            demoUser.text.clear()
+            demoPassword.text.clear()
+            demoResult.text = "Стан тестового стенду: готовий."
+        }
+
+        addText("3. SHA-256 • НАВЧАЛЬНЕ ХЕШУВАННЯ", 17f, gold)
+        val hashInput = field("Введіть тестовий текст для хешування")
+        val hashResult = TextView(this).apply {
+            text = "SHA-256 буде показано тут."
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(panel)
+        }
+        content.addView(hashResult, LinearLayout.LayoutParams(-1, -2))
+        action("ОБЧИСЛИТИ SHA-256") {
+            val raw = hashInput.text.toString()
+            if (raw.isBlank()) {
+                hashResult.text = "Введіть тестовий текст."
+            } else {
+                val bytes = java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+                val hex = bytes.joinToString("") { "%02x".format(it) }
+                hashResult.text = "SHA-256:\n$hex\n\nХеш не є паролем і не дозволяє увійти в акаунт. Не хешуйте тут справжні секрети."
+            }
+        }
+        addText("Важливо: модуль не обходить чужу авторизацію, не підбирає паролі до реальних сервісів і не читає приватні повідомлення. Для власного акаунта використовуйте офіційне відновлення доступу та дозволені інструменти безпеки.", 12f, 0xffc9c1ad.toInt())
+    }
 
     private fun showAnalysis() = showSharedTools("АНАЛІЗ • PRIME AI", "Спільні інструменти для аналізу даних, перевірок і пояснення результатів.")
 
