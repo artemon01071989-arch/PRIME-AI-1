@@ -671,6 +671,23 @@ class MainActivity : Activity() {
                                 }
                                 if (found.size >= 20) break
                             }
+                            // Search pages frequently change their CSS classes or return a
+                            // simplified layout to mobile clients. Fall back to heading links.
+                            if (found.size < 20) {
+                                for (a in doc.select("h2 a[href^=http], h3 a[href^=http], a:has(h2), a:has(h3)")) {
+                                    val title = a.text().trim()
+                                    val href = a.absUrl("href").ifBlank { a.attr("href") }
+                                    val host = Uri.parse(href).host.orEmpty()
+                                    val parentText = a.parent()?.parent()?.text().orEmpty()
+                                    if (title.length > 2 && href.startsWith("http") &&
+                                        !host.contains("google.") && !host.contains("bing.") &&
+                                        !host.contains("duckduckgo.") &&
+                                        found.none { it.second == href }) {
+                                        found.add(Triple(title, href, parentText.removePrefix(title).take(450)))
+                                    }
+                                    if (found.size >= 20) break
+                                }
+                            }
                         }
                     } catch (e: Exception) {
                         diagnostics.add("${Uri.parse(engineUrl).host}: ${e.javaClass.simpleName}: ${e.message?.take(90)}")
