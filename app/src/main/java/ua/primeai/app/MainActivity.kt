@@ -351,6 +351,14 @@ class MainActivity : Activity() {
             }
             backgroundTintList = null
             includeFontPadding = true
+            // Re-apply explicit editor colors after all theme/background setup.
+            // This prevents OEM/theme tinting from making typed text blend into the field.
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xffc9c1ad.toInt())
+            setHighlightColor(Color.rgb(233, 185, 73))
+            alpha = 1f
+            visibility = View.VISIBLE
+            tag = "prime_chat_input"
         }
         selectedAttachmentName = null
         val attachmentLabel = TextView(this).apply {
