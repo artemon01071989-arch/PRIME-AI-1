@@ -8,11 +8,42 @@ permissions:
   contents: read
 
 jobs:
-  android-emulator-test:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRIME-AI-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  emulator-test:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      # Allow QEMU TCG when hosted runners do not expose KVM acceleration.
       ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
       - name: Checkout source
@@ -29,24 +60,24 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK and run tests on Android emulator
+      - name: Run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
           disable-animations: true
-          script: gradle --no-daemon assembleDebug connectedDebugAndroidTest
+          script: gradle --no-daemon connectedDebugAndroidTest
 
-      - name: Upload APK and test reports
+      - name: Upload emulator test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: PRIME-AI-emulator-test-results
+          name: PRIME-AI-emulator-test-reports
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
           if-no-files-found: warn
+          retention-days: 14
