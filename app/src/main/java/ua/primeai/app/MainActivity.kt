@@ -320,6 +320,7 @@ class MainActivity : Activity() {
         // Native Android text editor. Keep the standard EditText touch/focus/IME
         // pipeline; custom click/focus handlers can interfere with OEM keyboards.
         val prompt = EditText(this).apply {
+            contentDescription = "Поле повідомлення"
             hint = "Напишіть повідомлення…"
             setTextColor(Color.WHITE)
             setHintTextColor(0xffc9c1ad.toInt())
