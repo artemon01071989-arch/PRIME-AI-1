@@ -184,6 +184,7 @@ class MainActivity : Activity() {
         menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }
         menuRow("📊  Аналіз", "Аналіз тексту, файлів і даних") { showAnalysis() }
         menuRow("📚  Навчання", "Пояснення та навчальні завдання") { showLearning() }
+        menuRow("🔐  Захищені сховища", "Довірені джерела та дозволи") { showTrustedSources() }
         menuRow("🔗  Акаунти", "Підключені сервіси") { showAccounts() }
         menuRow("📱  Віддалений доступ", "Власні пристрої та дозволені файли") { showRemoteAccess() }
         val spacer = View(this)
@@ -1179,6 +1180,133 @@ class MainActivity : Activity() {
         }
         addText("Увага: кнопка додає запис модуля до списку, але не завантажує сторонній виконуваний код. Підключення Telegram та приватних джерел потребує серверної частини, якої поки немає.",12f,0xffc9c1ad.toInt())
     }
+    private fun showTrustedSources() {
+        base("Довірені джерела та сховища")
+        val store = TrustedAccessStore(this)
+        addText("ПРОФІЛІ ДОСТУПУ", 17f, gold)
+        addText("Створи профіль для власного хмарного сховища, NAS або імпортованого джерела. Профіль зберігається локально в зашифрованому вигляді через Android Keystore.", 13f)
+        addText("Це менеджер дозволів, а не обхід входу: підключення до Google Drive, OneDrive, Dropbox, NAS та інших сервісів потребуватиме їхньої офіційної авторизації. Самі конектори ще не підключені.", 12f, 0xffc9c1ad.toInt())
+
+        val sourceName = field("Назва джерела, наприклад Мій Drive або NAS").apply {
+            setSingleLine(true)
+        }
+        val folderField = field("Дозволені папки (кожна з нового рядка)").apply {
+            minLines = 2
+            maxLines = 4
+            layoutParams = LinearLayout.LayoutParams(-1, dp(100)).apply { bottomMargin = dp(8) }
+        }
+        addText("ДОЗВОЛЕНІ ДІЇ", 16f, gold)
+        val readFiles = CheckBox(this).apply { text = "Переглядати та читати файли"; setTextColor(Color.WHITE); isChecked = true }
+        val searchFiles = CheckBox(this).apply { text = "Шукати вміст та метадані"; setTextColor(Color.WHITE); isChecked = true }
+        val importFiles = CheckBox(this).apply { text = "Імпортувати копії на телефон"; setTextColor(Color.WHITE); isChecked = false }
+        content.addView(readFiles)
+        content.addView(searchFiles)
+        content.addView(importFiles)
+        val trustedSwitch = Switch(this).apply {
+            text = "Довірений сеанс: не питати повторно для звичайного читання/пошуку в межах дозволів"
+            setTextColor(Color.WHITE)
+            isChecked = true
+        }
+        content.addView(trustedSwitch, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        addText("СТРОК ДІЇ ПРОФІЛЮ", 16f, gold)
+        val expiry = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("1 день", "7 днів", "30 днів"))
+            setSelection(2)
+        }
+        content.addView(expiry, LinearLayout.LayoutParams(-1, dp(52)))
+        action("＋ Зберегти профіль дозволів") {
+            val name = sourceName.text.toString().trim()
+            if (name.isBlank()) {
+                Toast.makeText(this, "Вкажіть назву джерела", Toast.LENGTH_SHORT).show()
+                return@action
+            }
+            val scopes = buildList {
+                if (readFiles.isChecked) add("read")
+                if (searchFiles.isChecked) add("search")
+                if (importFiles.isChecked) add("import")
+            }
+            if (scopes.isEmpty()) {
+                Toast.makeText(this, "Оберіть хоча б одну дозволену дію", Toast.LENGTH_SHORT).show()
+                return@action
+            }
+            val folders = folderField.text.toString().lines().map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            val duration = when (expiry.selectedItemPosition) {
+                0 -> 24L * 60L * 60L * 1000L
+                1 -> 7L * 24L * 60L * 60L * 1000L
+                else -> 30L * 24L * 60L * 60L * 1000L
+            }
+            val grant = TrustedSourceGrant(
+                id = java.util.UUID.randomUUID().toString(),
+                name = name,
+                scopes = scopes,
+                folders = folders,
+                trusted = trustedSwitch.isChecked,
+                expiresAt = System.currentTimeMillis() + duration
+            )
+            try {
+                store.save(grant)
+                Toast.makeText(this, "Профіль дозволів збережено на телефоні", Toast.LENGTH_LONG).show()
+                showTrustedSources()
+            } catch (e: Exception) {
+                Toast.makeText(this, "Не вдалося зашифрувати профіль: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        addText("ЗБЕРЕЖЕНІ ПРОФІЛІ", 17f, gold)
+        val grants = try { store.list() } catch (_: Exception) { emptyList() }
+        if (grants.isEmpty()) {
+            addText("Поки немає збережених профілів.", 13f, 0xffc9c1ad.toInt())
+        }
+        grants.forEach { grant ->
+            val expired = grant.expiresAt <= System.currentTimeMillis()
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setBackgroundColor(panel)
+            }
+            card.addView(TextView(this).apply {
+                text = grant.name
+                textSize = 16f
+                setTextColor(gold)
+            })
+            val date = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(grant.expiresAt))
+            card.addView(TextView(this).apply {
+                text = "Дозволи: ${grant.scopes.joinToString(", ")}\nПапки: ${grant.folders.joinToString(", ").ifBlank { "усі в межах підключеного джерела" }}\nДіє до: $date" +
+                    if (expired) "\nСТРОК ДІЇ ЗАВЕРШИВСЯ" else "\nПрофіль дозволів збережено локально"
+                textSize = 12f
+                setTextColor(if (expired) 0xffff8a80.toInt() else Color.LTGRAY)
+            })
+            val controls = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val trust = Switch(this).apply {
+                text = "Довірений сеанс"
+                setTextColor(Color.WHITE)
+                isChecked = grant.trusted && !expired
+                isEnabled = !expired
+                setOnCheckedChangeListener { _, checked ->
+                    store.setTrusted(grant.id, checked)
+                    Toast.makeText(this@MainActivity, if (checked) "Довірений сеанс увімкнено" else "Довірений сеанс призупинено", Toast.LENGTH_SHORT).show()
+                }
+            }
+            controls.addView(trust, LinearLayout.LayoutParams(0, dp(52), 1f))
+            controls.addView(Button(this).apply {
+                text = "Відкликати"
+                setTextColor(gold)
+                setOnClickListener {
+                    store.remove(grant.id)
+                    showTrustedSources()
+                }
+            })
+            card.addView(controls)
+            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+        }
+        addText("Захист: профілі шифруються AES-GCM ключем Android Keystore. Паролі не зберігаються. Вимкнення довіри або відкликання профілю прибирає локальний дозвіл; провайдерські токени та OAuth-конектори будуть додані окремо.", 12f, 0xffc9c1ad.toInt())
+    }
+
     private fun showAccounts() {
         base("Підключені акаунти")
         addText("ПІДКЛЮЧЕННЯ СЕРВІСІВ",17f,gold)
