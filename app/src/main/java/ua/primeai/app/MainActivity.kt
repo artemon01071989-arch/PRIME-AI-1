@@ -861,9 +861,10 @@ class MainActivity : Activity() {
         val status = TextView(this).apply { setTextColor(Color.WHITE); text = "Готово до пошуку." }
         content.addView(status)
         action("ЗНАЙТИ ПУБЛІЧНІ ЗГАДКИ") {
+            val value = username.text.toString()
             status.text = "Шукаю…"
             Thread {
-                val report = runCatching { ua.primeai.app.osint.UsernameOsintHelper().search(username.text.toString()) }
+                val report = runCatching { ua.primeai.app.osint.UsernameOsintHelper().search(value) }
                 runOnUiThread {
                     status.text = report.getOrNull()?.let { "Знайдено: ${it.results.size}" } ?: (report.exceptionOrNull()?.message ?: "Помилка")
                     report.getOrNull()?.let { renderOsintResults(it.results, it.diagnostics) }
