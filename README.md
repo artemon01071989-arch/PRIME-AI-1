@@ -18,3 +18,10 @@ GitHub Actions builds a debug APK on pushes to `main` and manual workflow dispat
 
 ## Security
 Do not commit API keys or model credentials. The current settings screen is a prototype and does not yet call an AI service.
+
+
+## OSINT: Sherlock username search
+
+PRIME AI includes a native Android adapter for the official Sherlock site manifest. The bundled upstream `sherlock_project/resources/data.json` is from [sherlock-project/sherlock](https://github.com/sherlock-project/sherlock) and is distributed under the MIT license (see `app/src/main/assets/sherlock/LICENSE`). The app checks public profile URLs directly from the device, excludes entries marked NSFW by default, and can refresh the manifest from the upstream data endpoint. It does not bundle or execute Sherlock's Python CLI; this Kotlin adapter implements the manifest-based checks on Android. Results are heuristic and can be affected by CAPTCHAs, WAFs, rate limits, and site changes.
+
+The Android instrumentation test validates that the bundled manifest contains at least 400 sites and at least 350 non-NSFW entries.
