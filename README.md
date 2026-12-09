@@ -51,3 +51,10 @@ A native Android screen inspired by the public workflows in [TermuxHackz/X-osint
 - CVE keyword search through the NIST NVD API.
 
 This is an independent Kotlin implementation using public service APIs; the upstream GPL-3.0 Python program is not copied or embedded. Network lookups require internet access and send the entered query to the selected service. IP geolocation is approximate, not GPS. No private accounts, message histories, leaked databases, subscriber identities, or covert tracking are accessed. Results are informational leads and should be independently verified.
+
+
+## TEL-AGENT CONNECT
+
+The Android app includes a lightweight connection screen for a separately hosted Tel-Agent installation. It stores the server base URL locally, checks the public `/health` endpoint, and opens the Tel-Agent dashboard. The Android app does not bundle or run Tel-Agent's Python/FastAPI/LiveKit/Redis stack.
+
+This is an initial connectivity bridge only: authenticated conversation browsing, call controls, SIP configuration and transcript synchronization are not implemented yet. Tel-Agent must be installed and secured separately; use HTTPS or a private VPN, keep credentials out of the app's public settings, and enable recording notices/consent where calls are recorded.
