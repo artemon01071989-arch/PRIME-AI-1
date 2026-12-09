@@ -38,29 +38,24 @@ class LocalPhotoMatchHelper {
             (0.299 * r + 0.587 * g + 0.114 * b).toInt()
         } }
         bitmap.recycle()
-        val coefficients = ArrayList<Double>(63)
+        val coefficients = DoubleArray(64)
         for (v in 0 until 8) for (u in 0 until 8) {
-            if (u == 0 && v == 0) continue
             var sum = 0.0
-            for (y in 0 until 32) for (x in 0 until 32) {
-                sum += gray[y][x] *
-                    kotlin.math.cos((2 * x + 1) * u * Math.PI / 64.0) *
-                    kotlin.math.cos((2 * y + 1) * v * Math.PI / 64.0)
+            for (y in 0 until 32) {
+                val cy = kotlin.math.cos((2 * y + 1) * v * Math.PI / 64.0)
+                for (x in 0 until 32) {
+                    sum += gray[y][x] *
+                        kotlin.math.cos((2 * x + 1) * u * Math.PI / 64.0) * cy
+                }
             }
-            coefficients += sum
+            coefficients[v * 8 + u] = sum
         }
-        val median = coefficients.sorted()[coefficients.size / 2]
+        val median = coefficients.drop(1).sorted()[31]
         var bits = 0L
         var index = 0
         for (v in 0 until 8) for (u in 0 until 8) {
             if (u == 0 && v == 0) continue
-            var sum = 0.0
-            for (y in 0 until 32) for (x in 0 until 32) {
-                sum += gray[y][x] *
-                    kotlin.math.cos((2 * x + 1) * u * Math.PI / 64.0) *
-                    kotlin.math.cos((2 * y + 1) * v * Math.PI / 64.0)
-            }
-            if (sum >= median) bits = bits or (1L shl index)
+            if (coefficients[v * 8 + u] >= median) bits = bits or (1L shl index)
             index++
         }
         return bits
