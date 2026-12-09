@@ -58,3 +58,16 @@ This is an independent Kotlin implementation using public service APIs; the upst
 The Android app includes a lightweight connection screen for a separately hosted Tel-Agent installation. It stores the server base URL locally, checks the public `/health` endpoint, and opens the Tel-Agent dashboard. The Android app does not bundle or run Tel-Agent's Python/FastAPI/LiveKit/Redis stack.
 
 This is an initial connectivity bridge only: authenticated conversation browsing, call controls, SIP configuration and transcript synchronization are not implemented yet. Tel-Agent must be installed and secured separately; use HTTPS or a private VPN, keep credentials out of the app's public settings, and enable recording notices/consent where calls are recorded.
+
+
+## Digital Engineering Lab • дослідницькі матеріали
+
+The app includes a Ukrainian in-app research index for the open-source projects supplied during development:
+- [PhoneNumberKit](https://github.com/PhoneNumberKit/PhoneNumberKit): Swift phone-number parsing/formatting reference. Android implementation uses Google's Java libphonenumber.
+- [TruecallerJS](https://github.com/sumithemmadi/truecallerjs): documented as a research reference for OTP onboarding, installation ID, single-number and bulk lookup, and response formatting. It uses undocumented Truecaller endpoints and is not integrated as a live client; no account tokens are stored by this module.
+- [PhoneInfoga](https://github.com/sundowndev/phoneinfoga) and [Phunter](https://github.com/N0rz3/Phunter): phone OSINT workflow references. Any future adapters must use permitted public sources and clearly label unverified results.
+- [Device Activity Tracker](https://github.com/gommzystudio/device-activity-tracker): RTT measurement/history/chart concepts are documented for an explicit opt-in test between the user's own devices/accounts only. No stealth monitoring or silent probes of third parties are implemented.
+- [X-osint](https://github.com/TermuxHackz/X-osint): native public-data subset is implemented in the X-OSINT screen (IP, DNS/RDAP, email-domain records, VIN, CVE).
+- [Tel-Agent](https://github.com/Dpro-at/Tel-Agent): separately hosted voice-AI gateway; PRIME AI currently provides the initial server connection/health-check screen.
+
+The Digital Engineering Lab is a research index and learning screen, not a claim that every upstream feature has been ported. Each upstream project retains its own license and service terms; the app does not copy their source code into the Android client. Testing is restricted to owned accounts/devices or systems with explicit authorization. No hidden tracking, authentication bypass, or unauthorized access to private records is implemented.
