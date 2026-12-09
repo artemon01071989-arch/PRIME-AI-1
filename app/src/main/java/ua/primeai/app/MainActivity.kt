@@ -188,6 +188,7 @@ class MainActivity : Activity() {
         menuRow("🎨  Фото та генерація", "Створення й обробка зображень") { showImages() }
         menuRow("🧩  Плагіни", "Інтеграції та додаткові модулі") { showPlugins() }
         menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }\n        menuRow("🧪  Digital Engineering Lab", "TruecallerJS, PhoneInfoga, Phunter та інші") { showDigitalEngineeringLab() }
+        menuRow("🕶  The Spys Job • OSINT", "Псевдоніми, домени, email, фото та YouTube") { showTheSpysJobLab() }
         menuRow("📊  Аналіз", "Аналіз тексту, файлів і даних") { showAnalysis() }
         menuRow("📚  Навчання", "Пояснення та навчальні завдання") { showLearning() }
         menuRow("🔐  Захищені сховища", "Довірені джерела та дозволи") { showTrustedSources() }
@@ -1520,6 +1521,39 @@ class MainActivity : Activity() {
         addText("ПРАВИЛА ЛАБОРАТОРІЇ", 17f, gold)
         addText("• Аналізуємо вихідний код, API-схеми та протоколи.\n• Тестуємо на власних акаунтах, пристроях і тестових серверах.\n• Токени зберігаємо лише у захищеному сховищі; не додаємо секрети до Git.\n• Не виконуємо приховане стеження, обхід авторизації або отримання чужих приватних даних.\n• Кожен зовнішній результат має містити джерело, час отримання та застереження щодо точності.", 13f)
         action("← НАЗАД ДО ГОЛОВНОГО МЕНЮ") { showHome() }
+    }
+
+
+    private fun showTheSpysJobLab() {
+        base("THE SPY'S JOB • OSINT LAB")
+        addText("Нативний Android-набір PRIME AI за напрямами The Spy's Job. Це не запуск оригінального Linux-скрипта: модулі відкривають уже реалізовані інструменти PRIME AI або пояснюють доступні публічні перевірки.", 14f, gold)
+        addText("1. USERNAME / ALIAS", 17f, gold)
+        addText("Пошук однакового псевдоніма у відкритих профілях. Результати евристичні; збіг імені не доводить, що профілі належать одній людині.", 13f)
+        action("SHERLOCK • ПОШУК USERNAME") { showSherlock() }
+        action("MAIGRET • РОЗШИРЕНИЙ ПОШУК") { showMaigret() }
+        addText("2. WEBSITE / DOMAIN / COMPANY", 17f, gold)
+        addText("Публічні DNS-записи та RDAP уже доступні в X-OSINT. Активне сканування портів, пошук реальної IP-адреси за CDN/WAF та перевірки серверів доступні лише для власних систем або за письмовим дозволом; автоматично їх не запускаємо.", 13f)
+        action("DOMAIN • DNS / RDAP") { showXOsintSuite() }
+        addText("3. EMAIL / PHONE", 17f, gold)
+        addText("Для email перевіряються формат і публічні MX/SPF/DMARC-записи домену. Для номера — локальна перевірка формату, регіону та типу нумерації. Це не пошук прихованого власника і не підтвердження реєстрації в сторонніх сервісах.", 13f)
+        action("EMAIL • X-OSINT") { showXOsintSuite() }
+        action("PHONE • PHONE OSINT") { showPhoneNumberAnalyzer() }
+        addText("4. SOCIAL NETWORKS / PERSON", 17f, gold)
+        addText("Можна досліджувати публічні сторінки та відкриті згадки. Закриті профілі, приватні публікації, обхід входу та збирання приватних контактів не підтримуються.", 13f)
+        action("TELEGRAM • ПУБЛІЧНІ КАНАЛИ") { showTelegramOsint() }
+        addText("5. IMAGE / METADATA", 17f, gold)
+        addText("Аналізуйте метадані лише зображень, які ви маєте право перевіряти. EXIF може містити модель камери, час або координати, якщо автор залишив ці поля. Не завантажуйте чужі приватні фото до сторонніх сервісів.", 13f)
+        action("ВІДКРИТИ PHOTO STUDIO") { showImages() }
+        addText("6. YOUTUBE VIDEO / CHANNEL", 17f, gold)
+        addText("Публічні відео й канали можна аналізувати через офіційні API або відкриті сторінки: назва, опис, дата, доступна статистика та мініатюри. Для повнішої статистики може знадобитися YouTube Data API.", 13f)
+        action("ВІДКРИТИ YOUTUBE") {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com"))) }
+            catch (_: Exception) { Toast.makeText(this, "Не вдалося відкрити YouTube", Toast.LENGTH_SHORT).show() }
+        }
+        addText("ДЖЕРЕЛО ТА ЛІЦЕНЗІЯ", 17f, gold)
+        addText("The Spy's Job v2.1 — Python/Bash, GPL-3.0. PRIME AI використовує його як функціональний орієнтир; вихідний код і скрипти проєкту не копіюються в застосунок. Для Android інструменти реалізуються нативно та через дозволені API.", 12f, 0xffc9c1ad.toInt())
+        action("ВІДКРИТИ ОРИГІНАЛЬНИЙ РЕПОЗИТОРІЙ") { openEngineeringSource("https://github.com/XDeadHackerX/The_spy_job") }
+        action("← ДО DIGITAL ENGINEERING LAB") { showDigitalEngineeringLab() }
     }
 
     private fun openEngineeringSource(url: String) {
