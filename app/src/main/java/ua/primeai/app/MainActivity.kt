@@ -191,6 +191,7 @@ class MainActivity : Activity() {
         menuRow("📊  Аналіз", "Аналіз тексту, файлів і даних") { showAnalysis() }
         menuRow("📚  Навчання", "Пояснення та навчальні завдання") { showLearning() }
         menuRow("🔐  Захищені сховища", "Довірені джерела та дозволи") { showTrustedSources() }
+        menuRow("☎️  TEL-AGENT CONNECT", "Керування власним AI-телефонним сервером") { showTelAgentConnect() }
         menuRow("🔗  Акаунти", "Підключені сервіси") { showAccounts() }
         menuRow("📱  Віддалений доступ", "Власні пристрої та дозволені файли") { showRemoteAccess() }
         val spacer = View(this)
@@ -298,6 +299,71 @@ class MainActivity : Activity() {
     private fun action(label:String, fn:()->Unit) {
         content.addView(Button(this).apply { text=label; setTextColor(gold); setOnClickListener { fn() } })
     }
+    private fun showTelAgentConnect() {
+        base("TEL-AGENT CONNECT")
+        addText("Підключення PRIME AI до твого окремого сервера Tel-Agent. Сервер працює на ПК, NAS або VPS; цей модуль не запускає важкі служби на телефоні.", 14f, gold)
+        val saved = prefs.getString("tel_agent_base_url", "") ?: ""
+        val server = field("Адреса сервера, наприклад https://tel.example.com")
+        server.setSingleLine(true)
+        server.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        server.setText(saved)
+        content.addView(server)
+        val status = TextView(this).apply {
+            text = if (saved.isBlank()) "Статус: сервер ще не налаштовано" else "Статус: адресу збережено. Натисни перевірку."
+            textSize = 14f
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            setBackgroundColor(panel)
+        }
+        content.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+        action("ЗБЕРЕГТИ АДРЕСУ") {
+            val raw = server.text.toString().trim().trimEnd('/')
+            if (raw.isBlank()) {
+                Toast.makeText(this, "Вкажи адресу сервера", Toast.LENGTH_SHORT).show()
+            } else if (!(raw.startsWith("https://") || raw.startsWith("http://"))) {
+                Toast.makeText(this, "Адреса має починатися з https:// або http://", Toast.LENGTH_LONG).show()
+            } else {
+                prefs.edit().putString("tel_agent_base_url", raw).apply()
+                status.text = "Адресу збережено: $raw"
+                Toast.makeText(this, "Адресу Tel-Agent збережено", Toast.LENGTH_SHORT).show()
+            }
+        }
+        action("ПЕРЕВІРИТИ ЗВ'ЯЗОК • /health") {
+            val raw = server.text.toString().trim().trimEnd('/')
+            if (!(raw.startsWith("https://") || raw.startsWith("http://"))) {
+                status.text = "Вкажи коректну адресу сервера."
+            } else {
+                status.text = "Перевіряю з'єднання…"
+                val request = Request.Builder().url("$raw/health").get().build()
+                http.newCall(request).enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        runOnUiThread { status.text = "Немає зв'язку: ${e.message ?: "помилка мережі"}\nПеревір адресу, інтернет, TLS і доступність сервера." }
+                    }
+                    override fun onResponse(call: Call, response: Response) {
+                        val body = response.body?.string().orEmpty()
+                        runOnUiThread {
+                            status.text = if (response.isSuccessful) {
+                                "Сервер відповідає • HTTP ${response.code}\n${body.take(1200)}\n\nЦе перевірка доступності, не вхід в обліковий запис."
+                            } else {
+                                "Сервер доступний, але повернув HTTP ${response.code}.\n${body.take(700)}"
+                            }
+                        }
+                        response.close()
+                    }
+                })
+            }
+        }
+        action("ВІДКРИТИ ПАНЕЛЬ TEL-AGENT") {
+            val raw = server.text.toString().trim().trimEnd('/')
+            if (raw.startsWith("https://") || raw.startsWith("http://")) {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(raw))) }
+                catch (_: Exception) { Toast.makeText(this, "Не вдалося відкрити адресу", Toast.LENGTH_SHORT).show() }
+            } else Toast.makeText(this, "Спочатку вкажи адресу сервера", Toast.LENGTH_SHORT).show()
+        }
+        addText("Після налаштування сервера: створи обліковий запис через його майстер першого запуску, увійди в панель Tel-Agent і підключи SIP/канали та власні ключі AI. PRIME AI поки що перевіряє доступність сервера й відкриває його панель; перегляд дзвінків, транскриптів і керування ними потребують окремої авторизованої API-інтеграції.", 13f, Color.LTGRAY)
+        addText("Безпека: не публікуй адресу з відкритим доступом без HTTPS/VPN. Увімкни повідомлення про запис дзвінка та отримуй згоду співрозмовників. Не вставляй пароль Tel-Agent у сторонні сервіси.", 13f, gold)
+    }
+
     private fun showHome() {
         base("Ваш AI-помічник")
         addText("Ставте запитання українською. Для ONLINE-режиму вкажіть сумісний API у налаштуваннях.",15f)
