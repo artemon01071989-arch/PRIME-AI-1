@@ -645,7 +645,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data?.data == null) return
-        if (requestCode !in 101..106) return
+        if (requestCode !in 101..107) return
         val uri = data.data!!
         val name = try {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -658,6 +658,16 @@ class MainActivity : Activity() {
             if(imported.length>500000){Toast.makeText(this,"Файл завеликий: ліміт 500 000 символів",Toast.LENGTH_LONG).show();return}
             prefs.edit().putString("private_source_text",imported).putString("private_source_name",name).apply()
             Toast.makeText(this,"Експорт збережено локально",Toast.LENGTH_LONG).show();showOsint();return
+        }
+        if (requestCode == 107) {
+            try {
+                val share = ua.primeai.app.osint.PhotoReverseHelper().createShareIntent(this, uri)
+                startActivity(Intent.createChooser(share, "Оберіть сервіс для зворотного пошуку фото"))
+                Toast.makeText(this, "Фото не надсилається, доки ти сам не вибереш сервіс і не підтвердиш надсилання.", Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {
+                Toast.makeText(this, "Не вдалося передати фото у вибраний сервіс", Toast.LENGTH_LONG).show()
+            }
+            return
         }
         if (requestCode == 105) {
             selectedImageUri = uri
@@ -694,6 +704,7 @@ class MainActivity : Activity() {
         action("✉️ EMAIL OSINT • ПЕРЕВІРКА ДОМЕНУ") { showEmailOsint() }
         action("🪪 USERNAME SEARCH • ПОШУК НІКНЕЙМА") { showUsernameSearch() }
         action("🖼 PHOTO REVERSE • ЗВОРОТНИЙ ПОШУК ФОТО") { showPhotoReverse() }
+        action("🧩 OPEN DATA API • GDELT / WIKIDATA / RDAP / DNS / GITHUB") { showOpenDataSearch() }
         action("🧰 X-OSINT • IP / DOMAIN / EMAIL / VIN / CVE") { showXOsintSuite() }
         action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
         action("🧭 MAIGRET • РОЗШИРЕНИЙ ПОШУК USERNAME") { showMaigret() }
@@ -807,6 +818,64 @@ class MainActivity : Activity() {
         if (diagnostics.isNotEmpty()) addText("Діагностика: " + diagnostics.joinToString(" • "), 11f, 0xffc9c1ad.toInt())
     }
 
+    private fun showOpenDataSearch() {
+        base("OSINT • OPEN DATA API")
+        addText("Пошук у документованих відкритих API: GDELT (новини), Wikidata (структуровані публічні відомості), GitHub (публічні репозиторії), RDAP (домен/IP), DNS та Wayback Machine. Результати — підказки з джерелом, а не підтвердження особи.", 13f, gold)
+        val mode = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Публічні згадки / новини / Wikidata / GitHub", "Домен • RDAP / DNS / Wayback", "IP • RDAP"))
+        }
+        content.addView(mode)
+        val query = field("Запит, домен або IP-адреса")
+        val status = TextView(this).apply { text = "Готово до пошуку."; setTextColor(Color.WHITE); textSize = 13f }
+        content.addView(status)
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(results)
+        action("🔎 ЗАПУСТИТИ ПОШУК У ВІДКРИТИХ API") {
+            val value = query.text.toString().trim()
+            if (value.length < 2) { status.text = "Введіть запит."; return@action }
+            status.text = "Опитую відкриті джерела…"
+            results.removeAllViews()
+            Thread {
+                val report = runCatching {
+                    val api = ua.primeai.app.osint.OpenDataOsintHelper()
+                    when (mode.selectedItemPosition) {
+                        1 -> api.lookupDomain(value)
+                        2 -> api.lookupIp(value)
+                        else -> api.searchPublicMentions(value, 30)
+                    }
+                }
+                runOnUiThread {
+                    val data = report.getOrNull()
+                    status.text = if (data != null) "Знайдено: ${data.results.size}" else "Помилка: ${report.exceptionOrNull()?.localizedMessage ?: "джерело недоступне"}"
+                    data?.results?.forEachIndexed { index, item ->
+                        val card = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(10), dp(8), dp(10), dp(8))
+                            setBackgroundColor(panel)
+                        }
+                        card.addView(TextView(this@MainActivity).apply { text = "${index + 1}. ${item.title}"; setTextColor(gold); textSize = 15f })
+                        card.addView(TextView(this@MainActivity).apply { text = item.snippet.ifBlank { "Опис відсутній" }; setTextColor(Color.WHITE); textSize = 13f })
+                        card.addView(TextView(this@MainActivity).apply { text = "${item.source} • ${item.url}"; setTextColor(0xff9db9e8.toInt()); textSize = 11f })
+                        card.setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) } }
+                        results.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                    }
+                    if (data?.diagnostics?.isNotEmpty() == true) {
+                        results.addView(TextView(this@MainActivity).apply {
+                            text = data.diagnostics.joinToString("\\n")
+                            setTextColor(0xffc9c1ad.toInt()); textSize = 11f
+                        })
+                    }
+                    if (data?.results.isNullOrEmpty()) results.addView(TextView(this@MainActivity).apply {
+                        text = "Результатів немає. Перевірте запит або спробуйте інше джерело."
+                        setTextColor(Color.LTGRAY); textSize = 13f
+                    })
+                }
+            }.start()
+        }
+        addText("API працюють без обов'язкового ключа в межах доступності та лімітів самих провайдерів. Деякі джерела можуть обмежувати частоту запитів.", 12f, 0xffc9c1ad.toInt())
+    }
+
     private fun showNameSearch() {
         base("OSINT • ПОШУК ЗА ІМ'ЯМ")
         addText("Пошук точних згадок і відкритих профілів. Одне ім'я може належати різним людям — збіги не є підтвердженням особи.", 13f, gold)
@@ -881,6 +950,9 @@ class MainActivity : Activity() {
         action("ВІДКРИТИ TINEYE • ЗАВАНТАЖИТИ ФОТО ВРУЧНУ") {
             try { startActivity(Intent(Intent.ACTION_VIEW, ua.primeai.app.osint.PhotoReverseHelper().tinEyePage())) }
             catch (_: Exception) { Toast.makeText(this, "Не вдалося відкрити сервіс", Toast.LENGTH_SHORT).show() }
+        }
+        action("📷 ВИБРАТИ ФОТО З ТЕЛЕФОНУ ТА ПЕРЕДАТИ ВРУЧНУ") {
+            openPicker("image/*", 107)
         }
         action("ВІДКРИТИ GOOGLE LENS") {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lens.google.com/"))) }
@@ -1046,6 +1118,46 @@ class MainActivity : Activity() {
                     runOnUiThread { status.text = "Оновлення не вдалося: " + (e.localizedMessage ?: e.javaClass.simpleName) + ". Працює вбудована база." }
                 }
             }.start()
+        }
+        action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
+            val raw = input.text.toString().trim()
+            if (raw.isBlank()) { result.text = "Введіть номер."; return@action }
+            val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
+            val parsed = runCatching { util.parse(raw, regionCode.ifBlank { null }) }.getOrNull()
+            if (parsed == null || !util.isPossibleNumber(parsed)) { result.text = "Спочатку введіть номер у коректному форматі."; return@action }
+            val e164 = util.format(parsed, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
+            val digits = e164.filter(Char::isDigit)
+            val q = "\"$e164\" OR \"$digits\""
+            result.text = "Шукаю лише публічні згадки номера $e164…"
+            Thread {
+                val web = runCatching { ua.primeai.app.osint.OpenWebSearchHelper().search(q, 20) }.getOrNull()
+                val api = runCatching { ua.primeai.app.osint.OpenDataOsintHelper().searchPublicMentions(q, 20) }.getOrNull()
+                val merged = (web?.results.orEmpty() + api?.results.orEmpty())
+                    .distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(30)
+                runOnUiThread {
+                    result.text = "Публічний пошук для $e164 завершено. Знайдено посилань: ${merged.size}. Це не встановлює власника номера."
+                    renderOsintResults(merged, web?.diagnostics.orEmpty() + api?.diagnostics.orEmpty())
+                }
+            }.start()
+        }
+        action("🔐 ЗНАЙТИ НОМЕР У МОЄМУ ІМПОРТОВАНОМУ АРХІВІ") {
+            val raw = input.text.toString().trim()
+            val data = prefs.getString("private_source_text", "").orEmpty()
+            if (raw.isBlank()) { result.text = "Введіть номер."; return@action }
+            if (data.isBlank()) { result.text = "Спочатку імпортуйте власний TXT / JSON / HTML експорт у розділі OSINT."; return@action }
+            val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
+            val target = runCatching { util.parse(raw, regionCode.ifBlank { null }) }.getOrNull()
+            if (target == null) { result.text = "Не вдалося розібрати номер."; return@action }
+            val targetE164 = util.format(target, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
+            val matches = runCatching { util.findNumbers(data, regionCode.ifBlank { null }).asSequence()
+                .filter { util.format(it.number(), com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164) == targetE164 }
+                .take(30).map { match ->
+                    val start = (match.start() - 140).coerceAtLeast(0)
+                    val end = (match.end() + 180).coerceAtMost(data.length)
+                    data.substring(start, end).replace("\\n", " ")
+                }.toList() }.getOrDefault(emptyList())
+            result.text = if (matches.isEmpty()) "У власному імпортованому архіві збігів не знайдено."
+                else "Збігів у власному архіві: ${matches.size}\\n\\n" + matches.joinToString("\\n\\n────────\\n\\n")
         }
         action("← НАЗАД ДО OSINT") { showOsint() }
         try { addText("Вбудована база: " + manifest().length() + " сайтів. NSFW-ресурси вимкнені.", 12f, 0xffc9c1ad.toInt()) }
