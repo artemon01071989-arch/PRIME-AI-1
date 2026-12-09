@@ -187,7 +187,7 @@ class MainActivity : Activity() {
         menuRow("✈️  Telegram OSINT", "Пошук публічних каналів і згадок") { showTelegramOsint() }
         menuRow("🎨  Фото та генерація", "Створення й обробка зображень") { showImages() }
         menuRow("🧩  Плагіни", "Інтеграції та додаткові модулі") { showPlugins() }
-        menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }
+        menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }\n        menuRow("🧪  Digital Engineering Lab", "TruecallerJS, PhoneInfoga, Phunter та інші") { showDigitalEngineeringLab() }
         menuRow("📊  Аналіз", "Аналіз тексту, файлів і даних") { showAnalysis() }
         menuRow("📚  Навчання", "Пояснення та навчальні завдання") { showLearning() }
         menuRow("🔐  Захищені сховища", "Довірені джерела та дозволи") { showTrustedSources() }
@@ -1483,6 +1483,48 @@ class MainActivity : Activity() {
         }
         action("← НАЗАД ДО OSINT") { showOsint() }
         addText("Підказка: для українських номерів оберіть Україна, якщо номер введено без +380. Обробка відбувається на телефоні; номер не надсилається в інтернет.",12f,0xffc9c1ad.toInt())
+    }
+
+    private fun showDigitalEngineeringLab() {
+        base("DIGITAL ENGINEERING LAB")
+        addText("Навчальна лабораторія PRIME AI: огляд відкритих проєктів, протоколів, API та Android-адаптацій. Тут зібрані матеріали з репозиторіїв, які ти надіслав.", 14f, gold)
+
+        addText("PHONE INTELLIGENCE", 17f, gold)
+        addText("PhoneNumberKit / Google libphonenumber — розбір, нормалізація, перевірка нумераційного плану, формат E.164 та пошук номерів у тексті. В PRIME AI вже використовується Android-бібліотека Google libphonenumber.", 13f)
+        action("ВІДКРИТИ PHONE OSINT") { showPhoneNumberAnalyzer() }
+        action("ДЖЕРЕЛО: PhoneNumberKit") { openEngineeringSource("https://github.com/PhoneNumberKit/PhoneNumberKit") }
+
+        addText("TruecallerJS — дослідницький адаптер", 17f, gold)
+        addText("Збережено опис функцій: авторизаційний потік OTP, пошук номера, bulk search та формат відповіді (ім'я/альтернативне ім'я, адреси й інтернет-ідентифікатори, якщо сервіс їх повертає). Це неофіційний клієнт до внутрішніх endpoint-ів Truecaller; сумісність не гарантована. Не зберігати installationId у відкритому вигляді та не обходити захист сервісу. Для практики використовувати власний акаунт і дозволений доступ.", 13f)
+        action("ДЖЕРЕЛО: TruecallerJS") { openEngineeringSource("https://github.com/sumithemmadi/truecallerjs") }
+
+        addText("PhoneInfoga / Phunter — OSINT-дослідження", 17f, gold)
+        addText("PhoneInfoga: модульна схема пошуку відкритих згадок і базової інформації про номер; зовнішні сканери можуть вимагати ключі API. Phunter: дослідницькі перевірки номера, репутації та відкритих довідників. В PRIME AI ці можливості мають бути окремими джерелами з посиланням, датою та рівнем достовірності; приватні профілі та перевірки існування акаунтів не автоматизуються.", 13f)
+        action("ДЖЕРЕЛО: PhoneInfoga") { openEngineeringSource("https://github.com/sundowndev/phoneinfoga") }
+        action("ДЖЕРЕЛО: Phunter") { openEngineeringSource("https://github.com/N0rz3/Phunter") }
+
+        addText("MESSENGER PRIVACY LAB • DEVICE ACTIVITY TRACKER", 17f, gold)
+        addText("Збережено технічний опис RTT-метрик, історії вимірювань і графіків. У PRIME AI допускається лише тест між власними пристроями/акаунтами за явної згоди обох сторін, з видимими тестовими повідомленнями. Приховані probe-повідомлення для визначення активності сторонніх людей не реалізуються.", 13f)
+        action("ДЖЕРЕЛО: Device Activity Tracker") { openEngineeringSource("https://github.com/gommzystudio/device-activity-tracker") }
+
+        addText("X-OSINT • TECHNICAL LOOKUPS", 17f, gold)
+        addText("IP / RDAP, DNS, email-domain records, VIN та CVE вже мають окремий нативний екран. Результати довідкові; IP-геолокація приблизна, а MX/SPF/DMARC не підтверджують власника пошти.", 13f)
+        action("ВІДКРИТИ X-OSINT") { showXOsintSuite() }
+        action("ДЖЕРЕЛО: X-osint") { openEngineeringSource("https://github.com/TermuxHackz/X-osint") }
+
+        addText("TEL-AGENT • VOICE AI GATEWAY", 17f, gold)
+        addText("Окремий серверний сервіс для SIP/AI-дзвінків і каналів. У PRIME AI вже є базовий екран адреси сервера та перевірки /health; повне керування дзвінками потребує авторизованої API-інтеграції.", 13f)
+        action("ВІДКРИТИ TEL-AGENT CONNECT") { showTelAgentConnect() }
+        action("ДЖЕРЕЛО: Tel-Agent") { openEngineeringSource("https://github.com/Dpro-at/Tel-Agent") }
+
+        addText("ПРАВИЛА ЛАБОРАТОРІЇ", 17f, gold)
+        addText("• Аналізуємо вихідний код, API-схеми та протоколи.\n• Тестуємо на власних акаунтах, пристроях і тестових серверах.\n• Токени зберігаємо лише у захищеному сховищі; не додаємо секрети до Git.\n• Не виконуємо приховане стеження, обхід авторизації або отримання чужих приватних даних.\n• Кожен зовнішній результат має містити джерело, час отримання та застереження щодо точності.", 13f)
+        action("← НАЗАД ДО ГОЛОВНОГО МЕНЮ") { showHome() }
+    }
+
+    private fun openEngineeringSource(url: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        catch (_: Exception) { Toast.makeText(this, "Не вдалося відкрити посилання", Toast.LENGTH_SHORT).show() }
     }
 
     private fun showCyberLab() {
