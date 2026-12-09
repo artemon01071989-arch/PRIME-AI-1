@@ -944,12 +944,6 @@ class MainActivity : Activity() {
         content.addView(status)
         val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(results)
-        fun loadDb(): JSONObject {
-            val cache = java.io.File(filesDir, "maigret-data.json")
-            if (cache.exists() && cache.length() > 10000) return JSONObject(cache.readText(Charsets.UTF_8))
-            val raw = assets.open("sherlock/data.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            return JSONObject(raw)
-        }
         action("⬇ ОНОВИТИ БАЗУ MAIGRET") {
             status.text = "Завантаження офіційної бази Maigret…"
             Thread {
@@ -984,9 +978,9 @@ class MainActivity : Activity() {
             Thread {
                 try {
                     val cache = java.io.File(filesDir,"maigret-data.json")
-                    val root = if (cache.exists() && cache.length() > 10000) JSONObject(cache.readText(Charsets.UTF_8))
-                        else JSONObject(assets.open("sherlock/data.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
-                    val db = root.optJSONObject("sites") ?: root
+                    if (!cache.exists() || cache.length() <= 10000) throw IOException("Спочатку натисніть «Оновити базу Maigret»")
+                    val root = JSONObject(cache.readText(Charsets.UTF_8))
+                    val db = root.optJSONObject("sites") ?: throw IOException("У файлі немає бази Maigret")
                     val candidates = ArrayList<Pair<String,JSONObject>>()
                     val keys = db.keys()
                     while (keys.hasNext()) {
