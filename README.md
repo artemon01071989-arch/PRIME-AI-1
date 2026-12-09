@@ -85,3 +85,9 @@ The original tool advertises website/company, person, nickname, social-network, 
 ## Dial2Verify Twilio • legacy reference
 
 Reference: [natsu90/dial2verify-twilio](https://github.com/natsu90/dial2verify-twilio), MIT-licensed Lumen/PHP project. It verifies a submitted number by asking the user to place a missed call to a Twilio number within a short time window, then using Twilio call-status callbacks. The upstream README marks the project deprecated and explicitly warns that caller ID spoofing makes this unsuitable for secure authentication. PRIME AI documents this as a security anti-pattern and does not port the missed-call verification flow. For an app that genuinely needs phone ownership verification, prefer the current [Twilio Verify API](https://www.twilio.com/docs/verify) with OTP, server-side credentials, rate limits, expiry, and abuse controls; never embed Twilio secrets in the Android APK. This feature is not needed for PRIME AI's current personal-use OSINT workflow.
+
+
+
+## Inspector (N0rz3) • phone OSINT reference
+
+Reviewed [N0rz3/Inspector](https://github.com/N0rz3/Inspector), a Python 3.10+ GPL-3.0 command-line tool primarily tailored to French phone numbers. It uses the Python phonenumbers package for validity, number type, formatting, region/time zone and carrier metadata, then queries external Free-Lookup and reputation pages. It also invokes Ignorant modules for Amazon and Instagram phone-based account-existence checks. PRIME AI does not port those account-enumeration checks: they can expose whether a person has an account on a third-party service and depend on unstable service endpoints/rate limits. The safe number-parsing functions are already covered by PRIME AI's native Google libphonenumber module; reputation references, if added later, must be public, attributed, timestamped and clearly marked unverified. Carrier/region metadata does not identify an owner or establish precise location.
