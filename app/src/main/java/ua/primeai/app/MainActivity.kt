@@ -1501,6 +1501,11 @@ class MainActivity : Activity() {
 
         action("ДЖЕРЕЛО: PhoneNumberKit") { openEngineeringSource("https://github.com/PhoneNumberKit/PhoneNumberKit") }
 
+        addText("Inspector • PHONE OSINT REFERENCE", 17f, gold)
+        addText("Inspector v1.1 (Python, GPL-3.0) орієнтований переважно на французькі номери: phonenumbers, форматування, країна, часовий пояс і оператор, а також зовнішні reputation/free-lookup сторінки. У коді також є перевірки існування акаунтів Amazon та Instagram за номером через сторонню бібліотеку ignorant. Ці перевірки не переносимо: вони можуть розкривати факт реєстрації людини в сервісах і залежать від нестабільних endpoint-ів та rate limits. Основна безпечна частина вже покривається нашим Phone OSINT на Google libphonenumber; дані оператора/регіону не доводять власника чи точне місце перебування.", 13f)
+        action("ДЖЕРЕЛО: Inspector") { openEngineeringSource("https://github.com/N0rz3/Inspector") }
+
+
         addText("TruecallerJS — дослідницький адаптер", 17f, gold)
         addText("Збережено опис функцій: авторизаційний потік OTP, пошук номера, bulk search та формат відповіді (ім'я/альтернативне ім'я, адреси й інтернет-ідентифікатори, якщо сервіс їх повертає). Це неофіційний клієнт до внутрішніх endpoint-ів Truecaller; сумісність не гарантована. Не зберігати installationId у відкритому вигляді та не обходити захист сервісу. Для практики використовувати власний акаунт і дозволений доступ.", 13f)
         action("ДЖЕРЕЛО: TruecallerJS") { openEngineeringSource("https://github.com/sumithemmadi/truecallerjs") }
