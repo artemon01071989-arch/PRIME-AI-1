@@ -620,6 +620,7 @@ class MainActivity : Activity() {
     private fun showOsint() {
         base("OSINT PRO • Пошук усередині PRIME AI")
         addText("Результати вебпошуку показуються тут, без автоматичного запуску браузера.",14f)
+        action("📞 PHONE OSINT • АНАЛІЗ НОМЕРА") { showPhoneNumberAnalyzer() }
         action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
         action("🧭 MAIGRET • РОЗШИРЕНИЙ ПОШУК USERNAME") { showMaigret() }
         action("✈️ TELEGRAM OSINT • ПУБЛІЧНІ КАНАЛИ ТА ЗГАДКИ") { showTelegramOsint() }
@@ -1207,6 +1208,95 @@ class MainActivity : Activity() {
             }.start()
         }
         action("← НАЗАД ДО TELEGRAM OSINT") { showTelegramOsint() }
+    }
+
+
+    private fun showPhoneNumberAnalyzer() {
+        base("PHONE OSINT • НОМЕР ТЕЛЕФОНУ")
+        addText("Локальний аналіз номера на базі Google libphonenumber (той самий клас задач, що й PhoneNumberKit). Перевіряє формат і нумераційний план, але не встановлює власника, абонента, точну адресу чи поточну доступність номера.",13f,0xffc9c1ad.toInt())
+        val region = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,
+                listOf("Україна (+380)" to "UA","Польща (+48)" to "PL","Німеччина (+49)" to "DE","Велика Британія (+44)" to "GB","США / Канада (+1)" to "US","Франція (+33)" to "FR","Автовизначення за +кодом" to ""))
+        }
+        content.addView(region,LinearLayout.LayoutParams(-1,dp(52)))
+        val input = field("Номер або текст із номерами").apply { minLines=2; maxLines=5 }
+        val result = TextView(this).apply {
+            text="Результат з'явиться тут."
+            textSize=13f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12),dp(10),dp(12),dp(10))
+            setBackgroundColor(panel)
+            setTextIsSelectable(true)
+        }
+        content.addView(result,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+        val util = com.google.i18n.phonenumbers.PhoneNumberUtil.getInstance()
+        fun typeName(type: com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType): String = when(type) {
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.MOBILE -> "Мобільний"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.FIXED_LINE -> "Стаціонарний"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.FIXED_LINE_OR_MOBILE -> "Стаціонарний або мобільний"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.TOLL_FREE -> "Безкоштовний сервісний"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.PREMIUM_RATE -> "Преміум-тариф"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.SHARED_COST -> "Спільна оплата"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.VOIP -> "VoIP"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.PERSONAL_NUMBER -> "Персональний"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.PAGER -> "Пейджер"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.UAN -> "UAN"
+            com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberType.VOICEMAIL -> "Голосова пошта"
+            else -> "Невідомий тип"
+        }
+        action("🔎 ПЕРЕВІРИТИ НОМЕР") {
+            val raw=input.text.toString().trim()
+            if(raw.isBlank()){Toast.makeText(this,"Введіть номер",Toast.LENGTH_SHORT).show();return@action}
+            try {
+                val selectedRegion = region.selectedItem as Pair<*,*>
+                val regionCode = selectedRegion.second as String
+                val parsed = util.parse(raw,regionCode.ifBlank{null})
+                val possible = util.isPossibleNumber(parsed)
+                val valid = util.isValidNumber(parsed)
+                val e164 = util.format(parsed,com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
+                val international = util.format(parsed,com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.INTERNATIONAL)
+                val national = util.format(parsed,com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.NATIONAL)
+                val country = util.getRegionCodeForNumber(parsed)
+                val countryName = try { java.util.Locale("",country).getDisplayCountry(java.util.Locale("uk")) } catch(_:Exception){country}
+                val type = typeName(util.getNumberType(parsed))
+                result.text = "РЕЗУЛЬТАТ\n" +
+                    "Можливий формат: ${if(possible) "так" else "ні"}\n" +
+                    "Валідний за нумераційним планом: ${if(valid) "так" else "ні"}\n" +
+                    "Країна / регіон: ${countryName.ifBlank{country}} ($country)\n" +
+                    "Тип за планом: $type\n" +
+                    "E.164: $e164\nМіжнародний: $international\nНаціональний: $national\n\n" +
+                    "Це перевірка структури номера. Вона не доводить, що номер виданий, активний або належить конкретній людині."
+            } catch(e: Exception) {
+                result.text = "Не вдалося розібрати номер. Перевірте код країни та введення. Для міжнародного номера використовуйте формат +380…\n\nДеталі: ${e.localizedMessage ?: e.javaClass.simpleName}"
+            }
+        }
+        action("🧾 ЗНАЙТИ НОМЕРИ В ТЕКСТІ") {
+            val raw=input.text.toString()
+            if(raw.isBlank()){Toast.makeText(this,"Вставте текст для локального аналізу",Toast.LENGTH_SHORT).show();return@action}
+            try {
+                val selectedRegion = region.selectedItem as Pair<*,*>
+                val regionCode = selectedRegion.second as String
+                val matches = util.findNumbers(raw,regionCode.ifBlank{null})
+                val lines = ArrayList<String>()
+                while(matches.hasNext()) {
+                    val match = matches.next()
+                    val number = match.number()
+                    lines.add("${util.format(number,com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.INTERNATIONAL)}  •  E.164: ${util.format(number,com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)}  •  ${if(util.isValidNumber(number)) "валідний формат" else "невалідний формат"}")
+                    if(lines.size>=50) break
+                }
+                result.text = if(lines.isEmpty()) "Номерів не знайдено." else "ЗНАЙДЕНО КАНДИДАТІВ: ${lines.size}\n\n"+lines.joinToString("\n\n")+
+                    "\n\nВитягнуто локально. Це не встановлює власника чи фактичну активність номерів."
+            } catch(e:Exception) {
+                result.text = "Помилка аналізу тексту: ${e.localizedMessage ?: e.javaClass.simpleName}"
+            }
+        }
+        action("📋 КОПІЮВАТИ РЕЗУЛЬТАТ") {
+            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Phone OSINT",result.text))
+            Toast.makeText(this,"Результат скопійовано",Toast.LENGTH_SHORT).show()
+        }
+        action("← НАЗАД ДО OSINT") { showOsint() }
+        addText("Підказка: для українських номерів оберіть Україна, якщо номер введено без +380. Обробка відбувається на телефоні; номер не надсилається в інтернет.",12f,0xffc9c1ad.toInt())
     }
 
     private fun showCyberLab() {
