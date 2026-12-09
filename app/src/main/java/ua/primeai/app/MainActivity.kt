@@ -644,9 +644,23 @@ class MainActivity : Activity() {
     @Deprecated("Legacy picker callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK || data?.data == null) return
+        if (resultCode != RESULT_OK || data == null) return
+        if (requestCode == 108) {
+            val chosen = ArrayList<Uri>()
+            data.clipData?.let { clip -> for (i in 0 until clip.itemCount) chosen.add(clip.getItemAt(i).uri) }
+                ?: data.data?.let { chosen.add(it) }
+            if (chosen.isEmpty()) return
+            val stored = try { JSONArray(prefs.getString("private_photo_uris", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+            chosen.forEach { picked ->
+                runCatching { contentResolver.takePersistableUriPermission(picked, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                if ((0 until stored.length()).none { stored.optString(it) == picked.toString() } && stored.length() < 200) stored.put(picked.toString())
+            }
+            prefs.edit().putString("private_photo_uris", stored.toString()).apply()
+            Toast.makeText(this, "У локальну бібліотеку додано фото: ${chosen.size}. Усього: ${stored.length()}", Toast.LENGTH_LONG).show()
+            return
+        }
         if (requestCode !in 101..107) return
-        val uri = data.data!!
+        val uri = data.data ?: data.clipData?.getItemAt(0)?.uri ?: return
         val name = try {
             contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) cursor.getString(0) else null
@@ -660,6 +674,7 @@ class MainActivity : Activity() {
             Toast.makeText(this,"Експорт збережено локально",Toast.LENGTH_LONG).show();showOsint();return
         }
         if (requestCode == 107) {
+            runLocalPhotoSearch(uri)
             try {
                 val share = ua.primeai.app.osint.PhotoReverseHelper().createShareIntent(this, uri)
                 startActivity(Intent.createChooser(share, "Оберіть сервіс для зворотного пошуку фото"))
@@ -944,9 +959,55 @@ class MainActivity : Activity() {
         action("ВІДКРИТИ MAIGRET") { showMaigret() }
     }
 
+    private fun openPrivatePhotoLibraryPicker() {
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+            startActivityForResult(intent, 108)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не вдалося відкрити галерею", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun runLocalPhotoSearch(queryUri: Uri) {
+        val stored = try { JSONArray(prefs.getString("private_photo_uris", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val candidates = (0 until stored.length()).mapNotNull { i ->
+            runCatching { Uri.parse(stored.getString(i)) }.getOrNull()
+        }
+        if (candidates.isEmpty()) {
+            Toast.makeText(this, "Спочатку додай власні фото до локальної бібліотеки PRIME AI.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Thread {
+            val matches = runCatching {
+                ua.primeai.app.osint.LocalPhotoMatchHelper().search(this, queryUri, candidates, 15)
+            }.getOrDefault(emptyList())
+            runOnUiThread {
+                val message = if (matches.isEmpty()) {
+                    "Схожих зображень у вибраній локальній бібліотеці не знайдено. Пошук виконувався тільки на цьому телефоні."
+                } else {
+                    matches.mapIndexed { i, match ->
+                        "${i + 1}. Схожість: ${match.similarityPercent}% • відстань: ${match.hammingDistance}\n${match.uri}"
+                    }.joinToString("\\n\\n") +
+                        "\\n\\nЦе приблизна візуальна схожість, а не встановлення особи чи походження фото."
+                }
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Локальний пошук у моїх фото")
+                    .setMessage(message)
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+        }.start()
+    }
+
     private fun showPhotoReverse() {
         base("OSINT • PHOTO REVERSE")
         addText("Зворотний пошук допомагає знайти публічні копії або схожі зображення. Не завантажуй чужі приватні фото без дозволу. PRIME AI не відправляє фото непомітно.", 13f, gold)
+        action("🔐 ДОДАТИ МОЇ ФОТО ДО ЛОКАЛЬНОЇ БІБЛІОТЕКИ") { openPrivatePhotoLibraryPicker() }
+        addText("Локальний пошук порівнює вибране фото з фото, які ти сам додав у бібліотеку. Аналіз виконується на телефоні; зображення не передаються в мережу. Можна вибрати кілька зображень.", 12f, 0xffc9c1ad.toInt())
         action("ВІДКРИТИ TINEYE • ЗАВАНТАЖИТИ ФОТО ВРУЧНУ") {
             try { startActivity(Intent(Intent.ACTION_VIEW, ua.primeai.app.osint.PhotoReverseHelper().tinEyePage())) }
             catch (_: Exception) { Toast.makeText(this, "Не вдалося відкрити сервіс", Toast.LENGTH_SHORT).show() }
