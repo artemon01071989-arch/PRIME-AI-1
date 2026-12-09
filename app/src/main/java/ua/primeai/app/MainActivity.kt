@@ -1501,6 +1501,10 @@ class MainActivity : Activity() {
 
         action("ДЖЕРЕЛО: PhoneNumberKit") { openEngineeringSource("https://github.com/PhoneNumberKit/PhoneNumberKit") }
 
+        addText("GetContact Bot • PRIVATE API SECURITY REVIEW", 17f, gold)
+        addText("v1a0/telegram-getcontact-bot звертається до неофіційного приватного API GetContact і повертає displayName та crowd-sourced tags, а також лічильники квоти. Для роботи потрібні TOKEN і FINAL_KEY з приватних даних офіційного застосунку; код відтворює внутрішній протокол і використовує застарілий endpoint. PRIME AI не буде витягувати ці ключі, маскуватися під офіційний клієнт або запитувати чужі контактні теги: це приватні персональні дані, а сторонній клієнт створює ризик компрометації облікового запису. Безпечні перевірки номера залишаються в PHONE OSINT: формат, валідність, регіон, тип нумерації, доступні метадані оператора та відкриті публічні згадки з джерелом і датою.", 13f)
+        action("ДЖЕРЕЛО: GetContact Telegram Bot") { openEngineeringSource("https://github.com/v1a0/telegram-getcontact-bot") }
+
         addText("Inspector • PHONE OSINT REFERENCE", 17f, gold)
         addText("Inspector v1.1 (Python, GPL-3.0) орієнтований переважно на французькі номери: phonenumbers, форматування, країна, часовий пояс і оператор, а також зовнішні reputation/free-lookup сторінки. У коді також є перевірки існування акаунтів Amazon та Instagram за номером через сторонню бібліотеку ignorant. Ці перевірки не переносимо: вони можуть розкривати факт реєстрації людини в сервісах і залежать від нестабільних endpoint-ів та rate limits. Основна безпечна частина вже покривається нашим Phone OSINT на Google libphonenumber; дані оператора/регіону не доводять власника чи точне місце перебування.", 13f)
         action("ДЖЕРЕЛО: Inspector") { openEngineeringSource("https://github.com/N0rz3/Inspector") }
