@@ -181,6 +181,7 @@ class MainActivity : Activity() {
         })
         menuRow("💬  Чат", "AI-помічник") { showHome() }
         menuRow("🔎  OSINT", "Пошук у відкритих і власних джерелах") { showOsint() }
+        menuRow("🧰  X-OSINT", "IP, DNS, email, VIN і CVE") { showXOsintSuite() }
         menuRow("🕵  Sherlock • Username", "Пошук відкритих профілів на сотнях сайтів") { showSherlock() }
         menuRow("🧭  Maigret • Username", "Розширений пошук відкритих профілів") { showMaigret() }
         menuRow("✈️  Telegram OSINT", "Пошук публічних каналів і згадок") { showTelegramOsint() }
@@ -621,6 +622,7 @@ class MainActivity : Activity() {
         base("OSINT PRO • Пошук усередині PRIME AI")
         addText("Результати вебпошуку показуються тут, без автоматичного запуску браузера.",14f)
         action("📞 PHONE OSINT • АНАЛІЗ НОМЕРА") { showPhoneNumberAnalyzer() }
+        action("🧰 X-OSINT • IP / DOMAIN / EMAIL / VIN / CVE") { showXOsintSuite() }
         action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
         action("🧭 MAIGRET • РОЗШИРЕНИЙ ПОШУК USERNAME") { showMaigret() }
         action("✈️ TELEGRAM OSINT • ПУБЛІЧНІ КАНАЛИ ТА ЗГАДКИ") { showTelegramOsint() }
@@ -1211,6 +1213,127 @@ class MainActivity : Activity() {
     }
 
 
+
+    // Native Android X-osint-inspired public-data tools. No private-account access.
+    private fun showXOsintSuite() {
+        base("X-OSINT • OPEN SOURCE INTELLIGENCE")
+        addText("Перевірка публічних технічних даних: IP, DNS, поштовий домен, VIN та CVE. Дані надсилаються лише до зазначених відкритих довідкових сервісів. Не вводьте чужі приватні дані без законної підстави.", 13f, 0xffc9c1ad.toInt())
+        val mode = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("IP-адреса • IPWho.is + RDAP", "Домен • DNS + RDAP", "Email • MX / SPF / DMARC", "VIN • NHTSA", "CVE • NVD"))
+        }
+        content.addView(mode, LinearLayout.LayoutParams(-1, dp(52)))
+        val input = field("Введіть IP, домен, email, VIN або CVE / назву ПЗ")
+        val report = TextView(this).apply {
+            text = "Результат з'явиться тут."
+            textSize = 13f; setTextColor(Color.WHITE); setTextIsSelectable(true)
+            setPadding(dp(12), dp(12), dp(12), dp(12)); setBackgroundColor(panel)
+        }
+        content.addView(report, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        fun get(url: String): String {
+            val req = Request.Builder().url(url).header("User-Agent", "PRIME-AI-Android/0.5").header("Accept", "application/json").build()
+            http.newCall(req).execute().use { r ->
+                val body = r.body?.string().orEmpty()
+                if (!r.isSuccessful) throw IOException("HTTP ${r.code} • ${Uri.parse(url).host}")
+                return body
+            }
+        }
+        fun dns(name: String, type: String): List<String> {
+            val url = "https://dns.google/resolve?name=" + URLEncoder.encode(name, "UTF-8") + "&type=" + type
+            val a = JSONObject(get(url)).optJSONArray("Answer") ?: return emptyList()
+            return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("data")?.takeIf { v -> v.isNotBlank() } }
+        }
+        action("🔎 ПЕРЕВІРИТИ") {
+            val value = input.text.toString().trim()
+            if (value.isBlank()) { Toast.makeText(this, "Введіть значення", Toast.LENGTH_SHORT).show(); return@action }
+            report.text = "Виконується запит…"
+            val selected = mode.selectedItemPosition
+            Thread {
+                val out = StringBuilder()
+                try {
+                    when (selected) {
+                        0 -> {
+                            val ip = value.removePrefix("[").removeSuffix("]")
+                            val addr = try { java.net.InetAddress.getByName(ip) } catch (_: Exception) { null }
+                            if (addr == null || addr.hostAddress != ip) throw IllegalArgumentException("Введіть коректну IP-адресу.")
+                            val j = JSONObject(get("https://ipwho.is/" + URLEncoder.encode(ip, "UTF-8")))
+                            if (!j.optBoolean("success", false)) throw IOException(j.optString("message", "IP lookup failed"))
+                            val c = j.optJSONObject("connection") ?: JSONObject()
+                            val t = j.optJSONObject("timezone") ?: JSONObject()
+                            out.append("IP INTELLIGENCE\nIP: ${j.optString("ip")}\nТип: ${j.optString("type")}\nКраїна: ${j.optString("country")}\nРегіон / місто: ${j.optString("region")} / ${j.optString("city")}\nISP: ${c.optString("isp")}\nОрганізація: ${c.optString("org")}\nASN: ${c.optString("asn")}\nЧасовий пояс: ${t.optString("id")}\nОрієнтовні координати: ${j.optString("latitude")}, ${j.optString("longitude")}\n")
+                            try {
+                                val rd = JSONObject(get("https://rdap.org/ip/" + URLEncoder.encode(ip, "UTF-8")))
+                                out.append("\nRDAP\nМережа: ${rd.optString("name")}\nHandle: ${rd.optString("handle")}\nДіапазон: ${rd.optString("startAddress")} — ${rd.optString("endAddress")}\n")
+                            } catch (e: Exception) { out.append("\nRDAP недоступний: ${e.message}\n") }
+                            out.append("\nIP-геолокація приблизна; це не GPS і не точна адреса людини.")
+                        }
+                        1, 2 -> {
+                            val domain = if (selected == 2) {
+                                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(value).matches()) throw IllegalArgumentException("Некоректний формат email.")
+                                value.substringAfterLast('@').lowercase()
+                            } else value.lowercase().removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':').trimEnd('.')
+                            if (!domain.contains('.') || domain.any { it.isWhitespace() }) throw IllegalArgumentException("Введіть коректний домен.")
+                            out.append(if (selected == 2) "EMAIL DOMAIN CHECK\nАдреса: $value\nДомен: $domain\n" else "DOMAIN INTELLIGENCE\nДомен: $domain\n")
+                            val types = if (selected == 2) listOf("MX", "TXT") else listOf("A", "AAAA", "MX", "NS", "TXT", "CAA")
+                            for (type in types) {
+                                try {
+                                    val records = dns(if (selected == 2 && type == "TXT") "_dmarc.$domain" else domain, type)
+                                    val filtered = if (selected == 2 && type == "TXT") records.filter { it.contains("v=DMARC1", true) } else records
+                                    out.append("\n$type:\n").append(if (filtered.isEmpty()) "Немає записів\n" else filtered.joinToString("\n") + "\n")
+                                } catch (e: Exception) { out.append("\n$type: ${e.message}\n") }
+                            }
+                            if (selected == 2) {
+                                val spf = try { dns(domain, "TXT").filter { it.contains("v=spf1", true) } } catch (_: Exception) { emptyList() }
+                                out.append("\nSPF:\n").append(if (spf.isEmpty()) "SPF не знайдено\n" else spf.joinToString("\n") + "\n")
+                                out.append("\nПеревірено лише формат і DNS. Існування скриньки, власника та її активність не встановлено.")
+                            } else {
+                                try {
+                                    val rd = JSONObject(get("https://rdap.org/domain/" + URLEncoder.encode(domain, "UTF-8")))
+                                    out.append("\nRDAP handle: ${rd.optString("handle")}\nСтатуси: ${rd.optJSONArray("status")?.let { a -> (0 until a.length()).map { a.optString(it) }.joinToString(", ") } ?: "—"}\n")
+                                } catch (e: Exception) { out.append("\nRDAP недоступний: ${e.message}\n") }
+                                out.append("\nDNS та реєстраційні дані можуть змінюватися.")
+                            }
+                        }
+                        3 -> {
+                            val vin = value.uppercase().replace(" ", "").replace("-", "")
+                            if (vin.length != 17 || vin.any { it !in "ABCDEFGHJKLMNPRSTUVWXYZ0123456789" }) throw IllegalArgumentException("VIN має 17 символів; I, O та Q не використовуються.")
+                            val j = JSONObject(get("https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValuesExtended/$vin?format=json"))
+                            val row = j.optJSONArray("Results")?.optJSONObject(0) ?: JSONObject()
+                            out.append("VIN DECODER • NHTSA\nVIN: $vin\n")
+                            for ((key, label) in listOf("Make" to "Марка", "Manufacturer" to "Виробник", "Model" to "Модель", "ModelYear" to "Рік", "VehicleType" to "Тип", "BodyClass" to "Кузов", "PlantCountry" to "Країна виробництва", "FuelTypePrimary" to "Паливо", "DriveType" to "Привід", "EngineCylinders" to "Циліндри", "DisplacementL" to "Об'єм двигуна")) {
+                                val v = row.optString(key, "")
+                                if (v.isNotBlank()) out.append("$label: $v\n")
+                            }
+                            out.append("\nДекодер NHTSA може не мати повних даних для окремих ринків.")
+                        }
+                        else -> {
+                            val url = "https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=" + URLEncoder.encode(value, "UTF-8") + "&resultsPerPage=10"
+                            val rows = JSONObject(get(url)).optJSONArray("vulnerabilities") ?: JSONArray()
+                            out.append("NVD • CVE SEARCH\nЗапит: $value\nЗбігів: ${rows.length()}\n")
+                            for (i in 0 until rows.length()) {
+                                val cve = rows.optJSONObject(i)?.optJSONObject("cve") ?: continue
+                                val desc = cve.optJSONArray("descriptions") ?: JSONArray()
+                                var summary = ""
+                                for (k in 0 until desc.length()) { val d = desc.optJSONObject(k) ?: continue; if (d.optString("lang") == "en") { summary = d.optString("value"); break } }
+                                out.append("\n${cve.optString("id")}\n${summary.take(600)}\n")
+                            }
+                            if (rows.length() == 0) out.append("\nЗбігів не знайдено.")
+                            out.append("\nПеревіряйте версію ПЗ та рекомендації виробника.")
+                        }
+                    }
+                } catch (e: Exception) { out.append("ПОМИЛКА\n${e.localizedMessage ?: e.javaClass.simpleName}\nПеревірте дані та інтернет-з'єднання.") }
+                runOnUiThread { report.text = out.toString() }
+            }.start()
+        }
+        action("📋 КОПІЮВАТИ ЗВІТ") {
+            val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("PRIME AI X-OSINT", report.text))
+            Toast.makeText(this, "Звіт скопійовано", Toast.LENGTH_SHORT).show()
+        }
+        action("← НАЗАД ДО OSINT") { showOsint() }
+        addText("Джерела: DNS Google, RDAP, IPWho.is, NHTSA та NVD. Результати довідкові: IP-геолокація приблизна, а email-перевірка не визначає власника чи факт існування скриньки.", 12f, 0xffc9c1ad.toInt())
+    }
+
     private fun showPhoneNumberAnalyzer() {
         base("PHONE OSINT • НОМЕР ТЕЛЕФОНУ")
         addText("Локальний аналіз номера на базі Google libphonenumber (той самий клас задач, що й PhoneNumberKit). Перевіряє формат і нумераційний план, але не встановлює власника, абонента, точну адресу чи поточну доступність номера.",13f,0xffc9c1ad.toInt())
@@ -1273,8 +1396,7 @@ class MainActivity : Activity() {
             val raw=input.text.toString()
             if(raw.isBlank()){Toast.makeText(this,"Вставте текст для локального аналізу",Toast.LENGTH_SHORT).show();return@action}
             try {
-                val selectedRegion = region.selectedItem as Pair<*,*>
-                val regionCode = selectedRegion.second as String
+                val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
                 val matches = util.findNumbers(raw,regionCode.ifBlank{null})
                 val lines = ArrayList<String>()
                 for(match in matches) {
