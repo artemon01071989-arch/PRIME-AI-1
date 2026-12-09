@@ -238,7 +238,7 @@ class MainActivity : Activity() {
                 val history = prefs.getString("chat_history", "").orEmpty()
                 val matches = if (term.isBlank()) "" else history.lines()
                     .filter { it.contains(term, ignoreCase = true) }
-                    .joinToString("\\n")
+                    .joinToString("\n")
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Результати пошуку")
                     .setMessage(if (matches.isBlank()) "Збігів не знайдено." else matches.take(5000))
@@ -877,7 +877,7 @@ class MainActivity : Activity() {
                     }
                     if (data?.diagnostics?.isNotEmpty() == true) {
                         results.addView(TextView(this@MainActivity).apply {
-                            text = data.diagnostics.joinToString("\\n")
+                            text = data.diagnostics.joinToString("\n")
                             setTextColor(0xffc9c1ad.toInt()); textSize = 11f
                         })
                     }
@@ -991,8 +991,8 @@ class MainActivity : Activity() {
                 } else {
                     matches.mapIndexed { i, match ->
                         "${i + 1}. Схожість: ${match.similarityPercent}% • відстань: ${match.hammingDistance}\n${match.uri}"
-                    }.joinToString("\\n\\n") +
-                        "\\n\\nЦе приблизна візуальна схожість, а не встановлення особи чи походження фото."
+                    }.joinToString("\n\n") +
+                        "\n\nЦе приблизна візуальна схожість, а не встановлення особи чи походження фото."
                 }
                 android.app.AlertDialog.Builder(this)
                     .setTitle("Локальний пошук у моїх фото")
@@ -1215,10 +1215,10 @@ class MainActivity : Activity() {
                 .take(30).map { match ->
                     val start = (match.start() - 140).coerceAtLeast(0)
                     val end = (match.end() + 180).coerceAtMost(data.length)
-                    data.substring(start, end).replace("\\n", " ")
+                    data.substring(start, end).replace("\n", " ")
                 }.toList() }.getOrDefault(emptyList())
             result.text = if (matches.isEmpty()) "У власному імпортованому архіві збігів не знайдено."
-                else "Збігів у власному архіві: ${matches.size}\\n\\n" + matches.joinToString("\\n\\n────────\\n\\n")
+                else "Збігів у власному архіві: ${matches.size}\n\n" + matches.joinToString("\n\n────────\n\n")
         }
         action("← НАЗАД ДО OSINT") { showOsint() }
         try { addText("Вбудована база: " + manifest().length() + " сайтів. NSFW-ресурси вимкнені.", 12f, 0xffc9c1ad.toInt()) }
