@@ -79,3 +79,9 @@ The Digital Engineering Lab is a research index and learning screen, not a claim
 Research reference: [XDeadHackerX/The_spy_job](https://github.com/XDeadHackerX/The_spy_job), version 2.1, Python/Bash, GPL-3.0. PRIME AI adds a native Android workflow screen routing to existing modules: Sherlock and Maigret username checks, X-OSINT domain/DNS/RDAP and email-domain checks, Phone OSINT, public Telegram search, and the image studio. Public YouTube analysis is documented as an API-based future integration. The upstream GPL source is not bundled or copied.
 
 The original tool advertises website/company, person, nickname, social-network, email, phone, public-IP, YouTube video/channel, and image workflows. PRIME AI does not reproduce account-existence probing, private-profile extraction, covert identity discovery, stealth tracking, or unauthorized port scanning. Active security checks are limited to systems owned by the user or explicitly authorized. EXIF processing must be limited to images the user is entitled to inspect.
+
+
+
+## Dial2Verify Twilio • legacy reference
+
+Reference: [natsu90/dial2verify-twilio](https://github.com/natsu90/dial2verify-twilio), MIT-licensed Lumen/PHP project. It verifies a submitted number by asking the user to place a missed call to a Twilio number within a short time window, then using Twilio call-status callbacks. The upstream README marks the project deprecated and explicitly warns that caller ID spoofing makes this unsuitable for secure authentication. PRIME AI documents this as a security anti-pattern and does not port the missed-call verification flow. For an app that genuinely needs phone ownership verification, prefer the current [Twilio Verify API](https://www.twilio.com/docs/verify) with OTP, server-side credentials, rate limits, expiry, and abuse controls; never embed Twilio secrets in the Android APK. This feature is not needed for PRIME AI's current personal-use OSINT workflow.
