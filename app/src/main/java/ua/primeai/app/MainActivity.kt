@@ -800,7 +800,7 @@ class MainActivity : Activity() {
         }
         addText("ПРИВАТНІ / ЗАКРИТІ ДЖЕРЕЛА",17f,gold)
         addText("Імпортуйте власний експорт листування TXT / JSON / HTML. Файл індексується локально на телефоні. Пряме підключення приватних акаунтів потребує окремої офіційної інтеграції.",13f)
-        action("＋ Імпортувати власний експорт чату") { openPicker("text/*",106) }
+        action("＋ Імпортувати власний експорт чату") { openPrivateArchivePicker() }
         addText("Локальне джерело: "+(prefs.getString("private_source_name","")?.ifBlank{"Не імпортовано"}?:"Не імпортовано"),13f,0xffc9c1ad.toInt())
         val privateQuery=field("Пошук у моїх імпортованих чатах…")
         val privateResults=TextView(this).apply{setTextColor(Color.WHITE);textSize=13f;setPadding(dp(10),dp(10),dp(10),dp(10));setBackgroundColor(panel);text="Результати локального пошуку з'являться тут."}
@@ -960,6 +960,19 @@ class MainActivity : Activity() {
         action("ВІДКРИТИ MAIGRET") { showMaigret() }
     }
 
+    private fun openPrivateArchivePicker() {
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "application/json", "text/html", "text/*"))
+            }
+            startActivityForResult(intent, 106)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Не вдалося відкрити вибір архіву", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun openPrivatePhotoLibraryPicker() {
         try {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -1008,6 +1021,14 @@ class MainActivity : Activity() {
         base("OSINT • PHOTO REVERSE")
         addText("Зворотний пошук допомагає знайти публічні копії або схожі зображення. Не завантажуй чужі приватні фото без дозволу. PRIME AI не відправляє фото непомітно.", 13f, gold)
         action("🔐 ДОДАТИ МОЇ ФОТО ДО ЛОКАЛЬНОЇ БІБЛІОТЕКИ") { openPrivatePhotoLibraryPicker() }
+        action("🗑 ОЧИСТИТИ ЛОКАЛЬНУ БІБЛІОТЕКУ ФОТО") {
+            val stored = try { JSONArray(prefs.getString("private_photo_uris", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+            for (i in 0 until stored.length()) {
+                runCatching { contentResolver.releasePersistableUriPermission(Uri.parse(stored.getString(i)), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+            prefs.edit().remove("private_photo_uris").apply()
+            Toast.makeText(this, "Локальну бібліотеку фото очищено.", Toast.LENGTH_LONG).show()
+        }
         addText("Локальний пошук порівнює вибране фото з фото, які ти сам додав у бібліотеку. Аналіз виконується на телефоні; зображення не передаються в мережу. Можна вибрати кілька зображень.", 12f, 0xffc9c1ad.toInt())
         action("ВІДКРИТИ TINEYE • ЗАВАНТАЖИТИ ФОТО ВРУЧНУ") {
             try { startActivity(Intent(Intent.ACTION_VIEW, ua.primeai.app.osint.PhotoReverseHelper().tinEyePage())) }
