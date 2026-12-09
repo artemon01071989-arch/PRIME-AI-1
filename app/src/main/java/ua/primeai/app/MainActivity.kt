@@ -1123,6 +1123,7 @@ class MainActivity : Activity() {
                 }
             }.start()
         }
+        action("🛡 АНАЛІЗ МОГО TELEGRAM-БОТА / КАНАЛУ") { showTelegramBotIntel() }
         action("🤖 ВІДКРИТИ БОТ ПОШУКУ ЗА ID") {
             try { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/tTlbJglhKEWlrFC6q2GG4N8wrBot"))) }
             catch(_:Exception){Toast.makeText(this,"Telegram не знайдено",Toast.LENGTH_SHORT).show()}
@@ -1133,6 +1134,79 @@ class MainActivity : Activity() {
         }
         action("← НАЗАД ДО OSINT") { showOsint() }
         addText("ID-боти запускаються зовні: Telegram не дозволяє PRIME AI читати відповіді стороннього бота без його API або коду. Не використовуйте сторонні сервіси для отримання прихованих номерів чи приватного листування.",12f,0xffc9c1ad.toInt())
+    }
+
+
+    // Read-only subset of Tosint-style enrichment using only the user's own Bot API token.
+    private fun showTelegramBotIntel() {
+        base("TELEGRAM • BOT INTELLIGENCE")
+        addText("Аналізує лише вашого Telegram-бота та канали/групи, до яких він має дозволений доступ. Спочатку підключіть власний токен у меню «Акаунти». Токен не передається до сторонніх сервісів.",13f,0xffc9c1ad.toInt())
+        val token = prefs.getString("telegram_bot_token","").orEmpty()
+        if(token.isBlank()) {
+            addText("Власний Telegram-бот не підключено.",15f,0xffffb36b.toInt())
+            action("ПЕРЕЙТИ ДО ПІДКЛЮЧЕННЯ") { showAccounts() }
+            action("← НАЗАД") { showTelegramOsint() }
+            return
+        }
+        addText("Підключений бот: @"+(prefs.getString("telegram_bot_name","") ?: "невідомо"),14f,gold)
+        val target = field("Публічний @username каналу або ID чату").apply { setSingleLine(true) }
+        val status = TextView(this).apply { text="Готово до перевірки."; setTextColor(Color.WHITE); setPadding(dp(10),dp(9),dp(10),dp(9)); setBackgroundColor(panel) }
+        content.addView(status)
+        val report = TextView(this).apply { textSize=13f; setTextColor(Color.WHITE); setPadding(dp(10),dp(10),dp(10),dp(10)); setBackgroundColor(panel); setTextIsSelectable(true) }
+        content.addView(report)
+        action("🔎 ОТРИМАТИ ДОЗВОЛЕНІ МЕТАДАНІ") {
+            val chat = target.text.toString().trim()
+            if(chat.isBlank()){Toast.makeText(this,"Вкажіть @username або ID чату",Toast.LENGTH_SHORT).show();return@action}
+            status.text="Запит до офіційного Telegram Bot API…"
+            report.text=""
+            Thread {
+                fun api(method:String, params:Map<String,String> = emptyMap()): JSONObject {
+                    val query=params.entries.joinToString("&") { "${URLEncoder.encode(it.key,"UTF-8")}=${URLEncoder.encode(it.value,"UTF-8")}" }
+                    val url="https://api.telegram.org/bot$token/$method"+if(query.isBlank()) "" else "?$query"
+                    val req=Request.Builder().url(url).header("User-Agent","PRIME-AI-Android").get().build()
+                    http.newBuilder().connectTimeout(10,java.util.concurrent.TimeUnit.SECONDS).readTimeout(15,java.util.concurrent.TimeUnit.SECONDS).build()
+                        .newCall(req).execute().use { response ->
+                            val raw=response.body?.string().orEmpty()
+                            val json=JSONObject(raw)
+                            if(!response.isSuccessful || !json.optBoolean("ok")) throw IOException(json.optString("description","Telegram API HTTP ${response.code}"))
+                            return json.optJSONObject("result") ?: JSONObject()
+                        }
+                }
+                try {
+                    val bot=api("getMe")
+                    val webhook=try { api("getWebhookInfo") } catch(_:Exception){JSONObject()}
+                    val commands=try { api("getMyCommands") } catch(_:Exception){JSONObject()}
+                    val chatInfo=try { api("getChat",mapOf("chat_id" to chat)) } catch(e:Exception){JSONObject().put("_error",e.localizedMessage ?: "недоступно")}
+                    val chatId=chatInfo.optString("id","")
+                    val memberCount=if(chatId.isNotBlank()) try { api("getChatMemberCount",mapOf("chat_id" to chatId)).optInt("result",-1) } catch(_:Exception){-1} else -1
+                    val admins=if(chatId.isNotBlank()) try { api("getChatAdministrators",mapOf("chat_id" to chatId)).optJSONArray("result")?.length() ?: -1 } catch(_:Exception){-1} else -1
+                    val commandArray=commands.optJSONArray("result")
+                    val commandText=if(commandArray==null || commandArray.length()==0) "не задано" else
+                        (0 until minOf(commandArray.length(),30)).joinToString(", ") { commandArray.optJSONObject(it)?.optString("command","")?.let { c -> "/$c" } ?: "" }
+                    val hookUrl=webhook.optString("url","")
+                    val hookHost=try { Uri.parse(hookUrl).host ?: "не налаштовано" } catch(_:Exception){"не налаштовано"}
+                    val textOut=buildString {
+                        append("БОТ\nІм'я: ${bot.optString("first_name")}\nUsername: @${bot.optString("username")}\nID: ${bot.optString("id")}\n")
+                        append("Webhook: ${if(hookUrl.isBlank()) "не налаштовано" else hookHost}\nКоманди: $commandText\n")
+                        append("\nЧАТ / КАНАЛ\n")
+                        if(chatInfo.has("_error")) append("Помилка доступу: ${chatInfo.optString("_error")}\n")
+                        else {
+                            append("Назва: ${chatInfo.optString("title",chatInfo.optString("first_name","—"))}\n")
+                            append("Тип: ${chatInfo.optString("type","—")}\nID: ${chatInfo.optString("id","—")}\n")
+                            append("Username: ${chatInfo.optString("username").ifBlank{"—"}}\n")
+                            append("Опис: ${chatInfo.optString("description").ifBlank{"—"}}\n")
+                            append("Учасників: ${if(memberCount>=0) memberCount else "недоступно"}\n")
+                            append("Адміністраторів: ${if(admins>=0) admins else "недоступно"}\n")
+                        }
+                        append("\nTelegram API не повертає історію чужих приватних чатів. Відсутність поля або помилка доступу не означає, що даних не існує.")
+                    }
+                    runOnUiThread { status.text="Перевірку завершено."; report.text=textOut }
+                } catch(e:Exception) {
+                    runOnUiThread { status.text="Помилка Telegram API: ${e.localizedMessage ?: e.javaClass.simpleName}" }
+                }
+            }.start()
+        }
+        action("← НАЗАД ДО TELEGRAM OSINT") { showTelegramOsint() }
     }
 
     private fun showCyberLab() {
