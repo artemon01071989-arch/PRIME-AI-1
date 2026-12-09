@@ -40,3 +40,14 @@ Additional open-source projects evaluated for possible future adapters: [Maigret
 ## OSINT: phone-number analysis
 
 The Android app includes a local phone-number analysis screen powered by Google's Java [libphonenumber](https://github.com/google/libphonenumber) library (Apache-2.0), the Android-compatible equivalent for the core parsing/formatting/validation tasks provided by the Swift-only PhoneNumberKit. It supports possible/valid number checks against numbering-plan metadata, country/region inference, number type classification, E.164/international/national formatting, and extracting candidate numbers from pasted text. Processing is local on-device. It does not identify a subscriber, reveal a private person's identity or hidden phone number, confirm that a number is assigned/active, or establish current carrier ownership. The PhoneNumberKit repository at `marmelroy/PhoneNumberKit` is frozen; active Swift development moved to [PhoneNumberKit/PhoneNumberKit](https://github.com/PhoneNumberKit/PhoneNumberKit). Android uses Google's Java library directly, currently pinned to `9.0.45`.
+
+## OSINT: native X-OSINT modules
+
+A native Android screen inspired by the public workflows in [TermuxHackz/X-osint](https://github.com/TermuxHackz/X-osint) adds:
+- IP intelligence through IPWho.is and RDAP (network/ASN and approximate IP geolocation);
+- DNS and domain registration lookups through Google DNS-over-HTTPS and RDAP;
+- email-domain checks for MX, SPF and DMARC records (does not verify a mailbox or identify its owner);
+- VIN decoding through the public NHTSA vPIC service;
+- CVE keyword search through the NIST NVD API.
+
+This is an independent Kotlin implementation using public service APIs; the upstream GPL-3.0 Python program is not copied or embedded. Network lookups require internet access and send the entered query to the selected service. IP geolocation is approximate, not GPS. No private accounts, message histories, leaked databases, subscriber identities, or covert tracking are accessed. Results are informational leads and should be independently verified.
