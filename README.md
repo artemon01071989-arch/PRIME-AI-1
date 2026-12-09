@@ -71,3 +71,11 @@ The app includes a Ukrainian in-app research index for the open-source projects 
 - [Tel-Agent](https://github.com/Dpro-at/Tel-Agent): separately hosted voice-AI gateway; PRIME AI currently provides the initial server connection/health-check screen.
 
 The Digital Engineering Lab is a research index and learning screen, not a claim that every upstream feature has been ported. Each upstream project retains its own license and service terms; the app does not copy their source code into the Android client. Testing is restricted to owned accounts/devices or systems with explicit authorization. No hidden tracking, authentication bypass, or unauthorized access to private records is implemented.
+
+
+
+## The Spy's Job • OSINT Lab
+
+Research reference: [XDeadHackerX/The_spy_job](https://github.com/XDeadHackerX/The_spy_job), version 2.1, Python/Bash, GPL-3.0. PRIME AI adds a native Android workflow screen routing to existing modules: Sherlock and Maigret username checks, X-OSINT domain/DNS/RDAP and email-domain checks, Phone OSINT, public Telegram search, and the image studio. Public YouTube analysis is documented as an API-based future integration. The upstream GPL source is not bundled or copied.
+
+The original tool advertises website/company, person, nickname, social-network, email, phone, public-IP, YouTube video/channel, and image workflows. PRIME AI does not reproduce account-existence probing, private-profile extraction, covert identity discovery, stealth tracking, or unauthorized port scanning. Active security checks are limited to systems owned by the user or explicitly authorized. EXIF processing must be limited to images the user is entitled to inspect.
