@@ -1493,6 +1493,12 @@ class MainActivity : Activity() {
         addText("PHONE INTELLIGENCE", 17f, gold)
         addText("PhoneNumberKit / Google libphonenumber — розбір, нормалізація, перевірка нумераційного плану, формат E.164 та пошук номерів у тексті. В PRIME AI вже використовується Android-бібліотека Google libphonenumber.", 13f)
         action("ВІДКРИТИ PHONE OSINT") { showPhoneNumberAnalyzer() }
+
+        addText("Dial2Verify Twilio • LEGACY PHONE VERIFICATION", 17f, gold)
+        addText("Дослідницький приклад підтвердження номера через пропущений дзвінок у Twilio. Репозиторій позначений автором як deprecated: Caller ID можна підмінити, тому цей метод не можна використовувати як надійну автентифікацію. У PRIME AI його не вбудовуємо. Для підтвердження власного номера в сервісі краще застосовувати офіційний Twilio Verify з одноразовим кодом через захищений сервер; секрети Twilio не зберігати в APK.", 13f)
+        action("ДЖЕРЕЛО: Dial2Verify Twilio") { openEngineeringSource("https://github.com/natsu90/dial2verify-twilio") }
+        action("ОФІЦІЙНИЙ TWILIO VERIFY") { openEngineeringSource("https://www.twilio.com/docs/verify") }
+
         action("ДЖЕРЕЛО: PhoneNumberKit") { openEngineeringSource("https://github.com/PhoneNumberKit/PhoneNumberKit") }
 
         addText("TruecallerJS — дослідницький адаптер", 17f, gold)
