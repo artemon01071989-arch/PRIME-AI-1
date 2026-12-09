@@ -783,9 +783,10 @@ class MainActivity : Activity() {
                     }
                     val done = java.util.concurrent.atomic.AtomicInteger()
                     val pool = java.util.concurrent.Executors.newFixedThreadPool(18)
-                    val client = http.newBuilder().connectTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+                    val clientNoRedirect = http.newBuilder().connectTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
                         .readTimeout(9, java.util.concurrent.TimeUnit.SECONDS).callTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
                         .followRedirects(false).build()
+                    val clientRedirect = clientNoRedirect.newBuilder().followRedirects(true).build()
                     val tasks = sites.map { site ->
                         java.util.concurrent.Callable {
                             val cfg = data.optJSONObject(site) ?: JSONObject()
@@ -806,6 +807,14 @@ class MainActivity : Activity() {
                                     val method = cfg.optString("request_method", if (types.contains("status_code") && !types.contains("message")) "HEAD" else "GET").uppercase()
                                     val req = Request.Builder().url(probe)
                                         .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
+                                    val customHeaders = cfg.optJSONObject("headers")
+                                    if (customHeaders != null) {
+                                        val headerKeys = customHeaders.keys()
+                                        while (headerKeys.hasNext()) {
+                                            val headerName = headerKeys.next()
+                                            req.header(headerName, customHeaders.optString(headerName))
+                                        }
+                                    }
                                     when (method) {
                                         "HEAD" -> req.head()
                                         "POST" -> {
@@ -815,7 +824,8 @@ class MainActivity : Activity() {
                                         }
                                         else -> req.get()
                                     }
-                                    client.newCall(req.build()).execute().use { response ->
+                                    val selectedClient = if (types.contains("response_url")) clientNoRedirect else clientRedirect
+                                    selectedClient.newCall(req.build()).execute().use { response ->
                                         val body = response.body?.string().orEmpty().take(350000)
                                         val code = response.code
                                         if (code == 403 || code == 429 || code == 503 || code >= 500 ||
@@ -840,7 +850,9 @@ class MainActivity : Activity() {
                                                 if (kind == "response_url") {
                                                     val errorUrl = cfg.optString("errorUrl", "").replace("{}", token)
                                                     val location = response.header("Location").orEmpty()
-                                                    if (errorUrl.isNotBlank() && location.contains(errorUrl, true)) state = "AVAILABLE"
+                                                    val redirectedUrl = if (location.isBlank()) response.request.url.toString()
+                                                        else response.request.url.resolve(location)?.toString().orEmpty()
+                                                    if (errorUrl.isNotBlank() && (location.contains(errorUrl, true) || redirectedUrl.contains(errorUrl, true))) state = "AVAILABLE"
                                                 }
                                             }
                                             info = if (state == "CLAIMED") "Можливий профіль • HTTP " + code else "Профіль не знайдено • HTTP " + code
