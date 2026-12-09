@@ -1216,7 +1216,7 @@ class MainActivity : Activity() {
         addText("Локальний аналіз номера на базі Google libphonenumber (той самий клас задач, що й PhoneNumberKit). Перевіряє формат і нумераційний план, але не встановлює власника, абонента, точну адресу чи поточну доступність номера.",13f,0xffc9c1ad.toInt())
         val region = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,
-                listOf("Україна (+380)" to "UA","Польща (+48)" to "PL","Німеччина (+49)" to "DE","Велика Британія (+44)" to "GB","США / Канада (+1)" to "US","Франція (+33)" to "FR","Автовизначення за +кодом" to ""))
+                listOf("Україна (+380)","Польща (+48)","Німеччина (+49)","Велика Британія (+44)","США / Канада (+1)","Франція (+33)","Автовизначення за +кодом"))
         }
         content.addView(region,LinearLayout.LayoutParams(-1,dp(52)))
         val input = field("Номер або текст із номерами").apply { minLines=2; maxLines=5 }
@@ -1248,8 +1248,7 @@ class MainActivity : Activity() {
             val raw=input.text.toString().trim()
             if(raw.isBlank()){Toast.makeText(this,"Введіть номер",Toast.LENGTH_SHORT).show();return@action}
             try {
-                val selectedRegion = region.selectedItem as Pair<*,*>
-                val regionCode = selectedRegion.second as String
+                val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
                 val parsed = util.parse(raw,regionCode.ifBlank{null})
                 val possible = util.isPossibleNumber(parsed)
                 val valid = util.isValidNumber(parsed)
@@ -1278,8 +1277,7 @@ class MainActivity : Activity() {
                 val regionCode = selectedRegion.second as String
                 val matches = util.findNumbers(raw,regionCode.ifBlank{null})
                 val lines = ArrayList<String>()
-                while(matches.hasNext()) {
-                    val match = matches.next()
+                for(match in matches) {
                     val number = match.number()
                     lines.add("${util.format(number,com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.INTERNATIONAL)}  •  E.164: ${util.format(number,com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)}  •  ${if(util.isValidNumber(number)) "валідний формат" else "невалідний формат"}")
                     if(lines.size>=50) break
