@@ -187,7 +187,8 @@ class MainActivity : Activity() {
         menuRow("✈️  Telegram OSINT", "Пошук публічних каналів і згадок") { showTelegramOsint() }
         menuRow("🎨  Фото та генерація", "Створення й обробка зображень") { showImages() }
         menuRow("🧩  Плагіни", "Інтеграції та додаткові модулі") { showPlugins() }
-        menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }\n        menuRow("🧪  Digital Engineering Lab", "TruecallerJS, PhoneInfoga, Phunter та інші") { showDigitalEngineeringLab() }
+        menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }
+        menuRow("🧪  Digital Engineering Lab", "TruecallerJS, PhoneInfoga, Phunter та інші") { showDigitalEngineeringLab() }
         menuRow("🕶  The Spys Job • OSINT", "Псевдоніми, домени, email, фото та YouTube") { showTheSpysJobLab() }
         menuRow("📊  Аналіз", "Аналіз тексту, файлів і даних") { showAnalysis() }
         menuRow("📚  Навчання", "Пояснення та навчальні завдання") { showLearning() }
