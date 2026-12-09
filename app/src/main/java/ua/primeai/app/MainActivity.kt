@@ -719,106 +719,52 @@ class MainActivity : Activity() {
             results.removeAllViews()
             results.addView(TextView(this).apply{text="Шукаю…";setTextColor(gold)})
             Thread {
-                val encoded = URLEncoder.encode(q, "UTF-8")
-                val engines = listOf(
-                    "https://html.duckduckgo.com/html/?q=$encoded",
-                    "https://www.bing.com/search?q=$encoded&count=20",
-                    "https://www.google.com/search?q=$encoded&num=20"
-                )
-                val found = ArrayList<Triple<String,String,String>>()
-                val diagnostics = ArrayList<String>()
-                for (engineUrl in engines) {
-                    if (found.size >= 20) break
-                    try {
-                        val request = Request.Builder().url(engineUrl)
-                            .header("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
-                            .header("Accept","text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-                            .header("Accept-Language","uk-UA,uk;q=0.9,en-US;q=0.8,en;q=0.7")
-                            .header("Cache-Control","no-cache")
-                            .build()
-                        http.newCall(request).execute().use { response ->
-                            val html = response.body?.string().orEmpty()
-                            diagnostics.add("${Uri.parse(engineUrl).host}: HTTP ${response.code}")
-                            if (!response.isSuccessful || html.isBlank()) return@use
-                            val doc = org.jsoup.Jsoup.parse(html, engineUrl)
-                            val candidates = when {
-                                engineUrl.contains("duckduckgo.com") -> doc.select(".result, .web-result, .results_links")
-                                engineUrl.contains("bing.com") -> doc.select("li.b_algo")
-                                else -> doc.select("div.MjjYud, div.g")
-                            }
-                            for (block in candidates) {
-                                val a = block.selectFirst("a.result__a, a.result-link, h2 a, h3 a, a[href^=http]") ?: continue
-                                val title = a.text().trim()
-                                var href = a.absUrl("href").ifBlank { a.attr("href") }
-                                if (href.contains("duckduckgo.com/l/?")) {
-                                    Uri.parse(href).getQueryParameter("uddg")?.takeIf { it.startsWith("http") }?.let { href = it }
-                                }
-                                if (href.contains("google.com/url?")) {
-                                    Uri.parse(href).getQueryParameter("q")?.takeIf { it.startsWith("http") }?.let { href = it }
-                                }
-                                val desc = block.selectFirst(".result__snippet, .b_caption p, .VwiC3b, .IsZvec, p")?.text()?.trim().orEmpty()
-                                val host = Uri.parse(href).host.orEmpty()
-                                if (title.length > 2 && href.startsWith("http") &&
-                                    !host.contains("google.") && !host.contains("bing.") &&
-                                    !host.contains("duckduckgo.") && found.none { it.second == href }) {
-                                    found.add(Triple(title, href, desc))
-                                }
-                                if (found.size >= 20) break
-                            }
-                            // Search pages frequently change their CSS classes or return a
-                            // simplified layout to mobile clients. Fall back to heading links.
-                            if (found.size < 20) {
-                                for (a in doc.select("h2 a[href^=http], h3 a[href^=http], a:has(h2), a:has(h3)")) {
-                                    val title = a.text().trim()
-                                    val href = a.absUrl("href").ifBlank { a.attr("href") }
-                                    val host = Uri.parse(href).host.orEmpty()
-                                    val parentText = a.parent()?.parent()?.text().orEmpty()
-                                    if (title.length > 2 && href.startsWith("http") &&
-                                        !host.contains("google.") && !host.contains("bing.") &&
-                                        !host.contains("duckduckgo.") &&
-                                        found.none { it.second == href }) {
-                                        found.add(Triple(title, href, parentText.removePrefix(title).take(450)))
-                                    }
-                                    if (found.size >= 20) break
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        diagnostics.add("${Uri.parse(engineUrl).host}: ${e.javaClass.simpleName}: ${e.message?.take(90)}")
-                    }
-                }
+                val report = ua.primeai.app.osint.OpenWebSearchHelper().search(q, 30)
                 runOnUiThread {
                     results.removeAllViews()
-                    if (found.isEmpty()) {
+                    if (report.results.isEmpty()) {
                         results.addView(TextView(this@MainActivity).apply {
-                            text = "Не вдалося отримати вебрезультати. " + diagnostics.joinToString(" • ")
+                            text = "Пошуковики не повернули придатних результатів.\n" +
+                                report.diagnostics.joinToString("\n") +
+                                "\n\nСпробуйте коротший запит або іншу категорію."
                             setTextColor(Color.WHITE)
+                            textSize = 13f
                         })
                     } else {
                         results.addView(TextView(this@MainActivity).apply {
-                            text = "Знайдено: ${found.size} • Відкриті вебджерела"
+                            text = "Знайдено: ${report.results.size} • Результати не підтверджують особу автоматично"
                             setTextColor(gold); textSize = 13f
                         })
-                        found.forEachIndexed { n, item ->
+                        report.results.forEachIndexed { n, item ->
                             val card = LinearLayout(this@MainActivity).apply {
                                 orientation = LinearLayout.VERTICAL
-                                setPadding(dp(10),dp(8),dp(10),dp(8)); setBackgroundColor(panel)
+                                setPadding(dp(10), dp(8), dp(10), dp(8))
+                                setBackgroundColor(panel)
                             }
                             card.addView(TextView(this@MainActivity).apply {
-                                text = "${n+1}. ${item.first}"; setTextColor(gold); textSize = 15f
+                                text = "${n + 1}. ${item.title}"
+                                setTextColor(gold); textSize = 15f
                             })
                             card.addView(TextView(this@MainActivity).apply {
-                                text = item.third.ifBlank { "Опис відсутній" }; setTextColor(Color.WHITE); textSize = 13f
+                                text = item.snippet.ifBlank { "Опис відсутній" }
+                                setTextColor(Color.WHITE); textSize = 13f
                             })
                             card.addView(TextView(this@MainActivity).apply {
-                                text = item.second; setTextColor(0xff9db9e8.toInt()); textSize = 11f
+                                text = "${item.source} • ${item.url}"
+                                setTextColor(0xff9db9e8.toInt()); textSize = 11f
                             })
                             card.setOnClickListener {
-                                try { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.second))) } catch (_: Exception) {}
+                                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) }
+                                catch (_: Exception) { Toast.makeText(this@MainActivity, "Не вдалося відкрити посилання", Toast.LENGTH_SHORT).show() }
                             }
-                            results.addView(card,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(7) })
+                            results.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
                         }
                     }
+                    val diag = report.diagnostics.joinToString(" • ")
+                    if (diag.isNotBlank()) results.addView(TextView(this@MainActivity).apply {
+                        text = "Діагностика джерел: $diag"
+                        setTextColor(0xffc9c1ad.toInt()); textSize = 11f
+                    })
                 }
             }.start()
         }
