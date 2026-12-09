@@ -25,3 +25,12 @@ Do not commit API keys or model credentials. The current settings screen is a pr
 PRIME AI includes a native Android adapter for the official Sherlock site manifest. The bundled upstream `sherlock_project/resources/data.json` is from [sherlock-project/sherlock](https://github.com/sherlock-project/sherlock) and is distributed under the MIT license (see `app/src/main/assets/sherlock/LICENSE`). The app checks public profile URLs directly from the device, excludes entries marked NSFW by default, and can refresh the manifest from the upstream data endpoint. It does not bundle or execute Sherlock's Python CLI; this Kotlin adapter implements the manifest-based checks on Android. Results are heuristic and can be affected by CAPTCHAs, WAFs, rate limits, and site changes.
 
 The Android instrumentation test validates that the bundled manifest contains at least 400 sites and at least 350 non-NSFW entries.
+
+
+## OSINT: Maigret and public Telegram search
+
+The Android OSINT screen now includes a Maigret-compatible adapter. It downloads the official Maigret `maigret/resources/data.json` database from the upstream repository, caches it locally, and checks up to 300 public profiles using conservative GET-based checks. It is not the full Python Maigret runtime: site-specific POST/authentication/advanced checks are skipped, and CAPTCHA/WAF/rate limits can cause false negatives or uncertain results. Results are leads and must be manually verified.
+
+A separate Telegram OSINT screen searches public, search-engine-indexed Telegram references and public Telegram/VK mentions. The supplied third-party ID bot and the public username-to-ID bot are opened externally; PRIME AI does not intercept their replies. No private chats, hidden phone numbers, leaked credentials, or unauthorized databases are accessed.
+
+Additional open-source projects evaluated for possible future adapters: [Maigret](https://github.com/soxoj/maigret), [Sherlock](https://github.com/sherlock-project/sherlock), [Blackbird](https://github.com/blackbird-osint/blackbird), [Tosint](https://github.com/lockon-org/TOsint), and [Telepathy](https://github.com/EntySec/Telepathy). Each project must be checked for current maintenance, license compatibility, Android feasibility, and safe data scope before embedding.
