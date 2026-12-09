@@ -1181,47 +1181,7 @@ class MainActivity : Activity() {
                 }
             }.start()
         }
-        action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
-            val raw = input.text.toString().trim()
-            if (raw.isBlank()) { result.text = "Введіть номер."; return@action }
-            val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
-            val parsed = runCatching { util.parse(raw, regionCode.ifBlank { null }) }.getOrNull()
-            if (parsed == null || !util.isPossibleNumber(parsed)) { result.text = "Спочатку введіть номер у коректному форматі."; return@action }
-            val e164 = util.format(parsed, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
-            val digits = e164.filter(Char::isDigit)
-            val q = "\"$e164\" OR \"$digits\""
-            result.text = "Шукаю лише публічні згадки номера $e164…"
-            Thread {
-                val web = runCatching { ua.primeai.app.osint.OpenWebSearchHelper().search(q, 20) }.getOrNull()
-                val api = runCatching { ua.primeai.app.osint.OpenDataOsintHelper().searchPublicMentions(q, 20) }.getOrNull()
-                val merged = (web?.results.orEmpty() + api?.results.orEmpty())
-                    .distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(30)
-                runOnUiThread {
-                    result.text = "Публічний пошук для $e164 завершено. Знайдено посилань: ${merged.size}. Це не встановлює власника номера."
-                    renderOsintResults(merged, web?.diagnostics.orEmpty() + api?.diagnostics.orEmpty())
-                }
-            }.start()
-        }
-        action("🔐 ЗНАЙТИ НОМЕР У МОЄМУ ІМПОРТОВАНОМУ АРХІВІ") {
-            val raw = input.text.toString().trim()
-            val data = prefs.getString("private_source_text", "").orEmpty()
-            if (raw.isBlank()) { result.text = "Введіть номер."; return@action }
-            if (data.isBlank()) { result.text = "Спочатку імпортуйте власний TXT / JSON / HTML експорт у розділі OSINT."; return@action }
-            val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
-            val target = runCatching { util.parse(raw, regionCode.ifBlank { null }) }.getOrNull()
-            if (target == null) { result.text = "Не вдалося розібрати номер."; return@action }
-            val targetE164 = util.format(target, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
-            val matches = runCatching { util.findNumbers(data, regionCode.ifBlank { null }).asSequence()
-                .filter { util.format(it.number(), com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164) == targetE164 }
-                .take(30).map { match ->
-                    val start = (match.start() - 140).coerceAtLeast(0)
-                    val end = (match.end() + 180).coerceAtMost(data.length)
-                    data.substring(start, end).replace("\n", " ")
-                }.toList() }.getOrDefault(emptyList())
-            result.text = if (matches.isEmpty()) "У власному імпортованому архіві збігів не знайдено."
-                else "Збігів у власному архіві: ${matches.size}\n\n" + matches.joinToString("\n\n────────\n\n")
-        }
-        action("← НАЗАД ДО OSINT") { showOsint() }
+                action("← НАЗАД ДО OSINT") { showOsint() }
         try { addText("Вбудована база: " + manifest().length() + " сайтів. NSFW-ресурси вимкнені.", 12f, 0xffc9c1ad.toInt()) }
         catch (e: Exception) { addText("Помилка читання бази Sherlock: " + e.message, 12f, 0xffff7777.toInt()) }
         addText("Результати евристичні: CAPTCHA, WAF та зміни сайтів можуть давати хибні відповіді. Використовуйте лише для законного пошуку відкритої інформації.", 11f, 0xffb5b0a5.toInt())
@@ -1628,6 +1588,7 @@ class MainActivity : Activity() {
     private fun showPhoneNumberAnalyzer() {
         base("PHONE OSINT • НОМЕР ТЕЛЕФОНУ")
         addText("Локальний аналіз номера на базі Google libphonenumber (той самий клас задач, що й PhoneNumberKit). Перевіряє формат і нумераційний план, але не встановлює власника, абонента, точну адресу чи поточну доступність номера.",13f,0xffc9c1ad.toInt())
+        addText("Публічний пошук за номером надсилає введений запит у зовнішні пошукові системи та відкриті API. Локальний пошук по імпортованому архіву залишається на телефоні.", 12f, 0xffc9c1ad.toInt())
         val region = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,
                 listOf("Україна (+380)","Польща (+48)","Німеччина (+49)","Велика Британія (+44)","США / Канада (+1)","Франція (+33)","Автовизначення за +кодом"))
@@ -1705,6 +1666,46 @@ class MainActivity : Activity() {
             val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Phone OSINT",result.text))
             Toast.makeText(this,"Результат скопійовано",Toast.LENGTH_SHORT).show()
+        }
+action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
+            val raw = input.text.toString().trim()
+            if (raw.isBlank()) { result.text = "Введіть номер."; return@action }
+            val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
+            val parsed = runCatching { util.parse(raw, regionCode.ifBlank { null }) }.getOrNull()
+            if (parsed == null || !util.isPossibleNumber(parsed)) { result.text = "Спочатку введіть номер у коректному форматі."; return@action }
+            val e164 = util.format(parsed, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
+            val digits = e164.filter(Char::isDigit)
+            val q = "\"$e164\" OR \"$digits\""
+            result.text = "Шукаю лише публічні згадки номера $e164…"
+            Thread {
+                val web = runCatching { ua.primeai.app.osint.OpenWebSearchHelper().search(q, 20) }.getOrNull()
+                val api = runCatching { ua.primeai.app.osint.OpenDataOsintHelper().searchPublicMentions(q, 20) }.getOrNull()
+                val merged = (web?.results.orEmpty() + api?.results.orEmpty())
+                    .distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(30)
+                runOnUiThread {
+                    result.text = "Публічний пошук для $e164 завершено. Знайдено посилань: ${merged.size}. Це не встановлює власника номера."
+                    renderOsintResults(merged, web?.diagnostics.orEmpty() + api?.diagnostics.orEmpty())
+                }
+            }.start()
+        }
+        action("🔐 ЗНАЙТИ НОМЕР У МОЄМУ ІМПОРТОВАНОМУ АРХІВІ") {
+            val raw = input.text.toString().trim()
+            val data = prefs.getString("private_source_text", "").orEmpty()
+            if (raw.isBlank()) { result.text = "Введіть номер."; return@action }
+            if (data.isBlank()) { result.text = "Спочатку імпортуйте власний TXT / JSON / HTML експорт у розділі OSINT."; return@action }
+            val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
+            val target = runCatching { util.parse(raw, regionCode.ifBlank { null }) }.getOrNull()
+            if (target == null) { result.text = "Не вдалося розібрати номер."; return@action }
+            val targetE164 = util.format(target, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
+            val matches = runCatching { util.findNumbers(data, regionCode.ifBlank { null }).asSequence()
+                .filter { util.format(it.number(), com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164) == targetE164 }
+                .take(30).map { match ->
+                    val start = (match.start() - 140).coerceAtLeast(0)
+                    val end = (match.end() + 180).coerceAtMost(data.length)
+                    data.substring(start, end).replace("\n", " ")
+                }.toList() }.getOrDefault(emptyList())
+            result.text = if (matches.isEmpty()) "У власному імпортованому архіві збігів не знайдено."
+                else "Збігів у власному архіві: ${matches.size}\n\n" + matches.joinToString("\n\n────────\n\n")
         }
         action("← НАЗАД ДО OSINT") { showOsint() }
         addText("Підказка: для українських номерів оберіть Україна, якщо номер введено без +380. Обробка відбувається на телефоні; номер не надсилається в інтернет.",12f,0xffc9c1ad.toInt())
