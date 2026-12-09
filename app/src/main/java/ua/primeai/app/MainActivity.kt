@@ -849,12 +849,13 @@ class MainActivity : Activity() {
         action("🔎 ЗАПУСТИТИ ПОШУК У ВІДКРИТИХ API") {
             val value = query.text.toString().trim()
             if (value.length < 2) { status.text = "Введіть запит."; return@action }
+            val selectedMode = mode.selectedItemPosition
             status.text = "Опитую відкриті джерела…"
             results.removeAllViews()
             Thread {
                 val report = runCatching {
                     val api = ua.primeai.app.osint.OpenDataOsintHelper()
-                    when (mode.selectedItemPosition) {
+                    when (selectedMode) {
                         1 -> api.lookupDomain(value)
                         2 -> api.lookupIp(value)
                         else -> api.searchPublicMentions(value, 30)
