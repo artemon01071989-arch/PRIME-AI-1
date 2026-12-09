@@ -38,18 +38,21 @@ class OpenWebSearchHelper(
                     diagnostics += "${engine.name}: HTTP ${response.code}"
                     if (!response.isSuccessful || html.isBlank()) return@use
                     val doc = Jsoup.parse(html, response.request.url.toString())
-                    val anchors = when (engine.name) {
+                    val primary = when (engine.name) {
                         "DuckDuckGo" -> doc.select("a.result__a, a.result-link, .result a[href]")
                         "Bing" -> doc.select("li.b_algo h2 a, h2 a[href]")
                         else -> doc.select("h3 a[href], .algo a[href]")
                     }
+                    // Search engines frequently change markup; fall back to heading links.
+                    val anchors = if (primary.isNotEmpty()) primary
+                        else doc.select("h2 a[href], h3 a[href], a:has(h2), a:has(h3)")
                     for (a in anchors) {
                         val title = a.text().trim()
                         val href = unwrap(a.absUrl("href").ifBlank { a.attr("href") })
                         val host = runCatching { java.net.URI(href).host.orEmpty().lowercase() }.getOrDefault("")
                         if (title.length < 3 || !(href.startsWith("https://") || href.startsWith("http://")) ||
                             host.isBlank() || isSearchHost(host)) continue
-                        val block = a.closest("li, .result, .web-result, .algo, .b_algo, div") ?: a.parent()
+                        val block = a.closest("li, .result, .web-result, .algo, .b_algo") ?: a.parent()
                         val snippet = block?.selectFirst(".result__snippet, .b_caption p, .compText, p")?.text()?.trim().orEmpty()
                         val key = href.substringBefore("#").trimEnd('/').lowercase()
                         if (!found.containsKey(key)) found[key] = OsintResult(
