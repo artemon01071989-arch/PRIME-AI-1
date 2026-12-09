@@ -182,6 +182,8 @@ class MainActivity : Activity() {
         menuRow("💬  Чат", "AI-помічник") { showHome() }
         menuRow("🔎  OSINT", "Пошук у відкритих і власних джерелах") { showOsint() }
         menuRow("🕵  Sherlock • Username", "Пошук відкритих профілів на сотнях сайтів") { showSherlock() }
+        menuRow("🧭  Maigret • Username", "Розширений пошук відкритих профілів") { showMaigret() }
+        menuRow("✈️  Telegram OSINT", "Пошук публічних каналів і згадок") { showTelegramOsint() }
         menuRow("🎨  Фото та генерація", "Створення й обробка зображень") { showImages() }
         menuRow("🧩  Плагіни", "Інтеграції та додаткові модулі") { showPlugins() }
         menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }
@@ -619,6 +621,8 @@ class MainActivity : Activity() {
         base("OSINT PRO • Пошук усередині PRIME AI")
         addText("Результати вебпошуку показуються тут, без автоматичного запуску браузера.",14f)
         action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
+        action("🧭 MAIGRET • РОЗШИРЕНИЙ ПОШУК USERNAME") { showMaigret() }
+        action("✈️ TELEGRAM OSINT • ПУБЛІЧНІ КАНАЛИ ТА ЗГАДКИ") { showTelegramOsint() }
         action("🤖 ПОШУК ЗА ID • TELEGRAM-БОТ") {
             val botUrl = "https://t.me/tTlbJglhKEWlrFC6q2GG4N8wrBot"
             try {
@@ -927,6 +931,214 @@ class MainActivity : Activity() {
         try { addText("Вбудована база: " + manifest().length() + " сайтів. NSFW-ресурси вимкнені.", 12f, 0xffc9c1ad.toInt()) }
         catch (e: Exception) { addText("Помилка читання бази Sherlock: " + e.message, 12f, 0xffff7777.toInt()) }
         addText("Результати евристичні: CAPTCHA, WAF та зміни сайтів можуть давати хибні відповіді. Використовуйте лише для законного пошуку відкритої інформації.", 11f, 0xffb5b0a5.toInt())
+    }
+
+
+    // Maigret-compatible Android adapter: downloads the official public sites database
+    // and performs conservative GET-based checks. Unsupported site-specific methods are skipped.
+    private fun showMaigret() {
+        base("OSINT PRO • MAIGRET")
+        addText("Розширений пошук нікнейма за відкритими профілями. PRIME AI завантажує офіційну базу Maigret і перевіряє до 300 публічних сайтів. Це Android-адаптер, а не запуск Python CLI.", 13f, 0xffc9c1ad.toInt())
+        val username = field("Введіть username для пошуку").apply { setSingleLine(true) }
+        val status = TextView(this).apply { text = "База ще не завантажена."; setTextColor(Color.WHITE); setPadding(dp(10),dp(9),dp(10),dp(9)); setBackgroundColor(panel) }
+        content.addView(status)
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(results)
+        fun loadDb(): JSONObject {
+            val cache = java.io.File(filesDir, "maigret-data.json")
+            if (cache.exists() && cache.length() > 10000) return JSONObject(cache.readText(Charsets.UTF_8))
+            val raw = assets.open("sherlock/data.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return JSONObject(raw)
+        }
+        action("⬇ ОНОВИТИ БАЗУ MAIGRET") {
+            status.text = "Завантаження офіційної бази Maigret…"
+            Thread {
+                try {
+                    val request = Request.Builder()
+                        .url("https://raw.githubusercontent.com/soxoj/maigret/main/maigret/resources/data.json")
+                        .header("User-Agent","PRIME-AI-Android")
+                        .build()
+                    http.newBuilder().connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(45, java.util.concurrent.TimeUnit.SECONDS).build()
+                        .newCall(request).execute().use { response ->
+                            if (!response.isSuccessful) throw IOException("HTTP " + response.code)
+                            val body = response.body?.string().orEmpty()
+                            val parsed = JSONObject(body)
+                            val sites = parsed.optJSONObject("sites") ?: throw IOException("Невірний формат бази")
+                            if (sites.length() < 1000) throw IOException("База неповна: " + sites.length())
+                            java.io.File(filesDir,"maigret-data.json").writeText(parsed.toString(),Charsets.UTF_8)
+                            runOnUiThread { status.text = "Базу Maigret оновлено: ${sites.length()} сайтів." }
+                        }
+                } catch (e: Exception) {
+                    runOnUiThread { status.text = "Оновлення не вдалося: ${e.localizedMessage ?: e.javaClass.simpleName}. Перевірте інтернет." }
+                }
+            }.start()
+        }
+        action("🔎 ЗАПУСТИТИ MAIGRET") {
+            val name = username.text.toString().trim().removePrefix("@")
+            if (name.isBlank() || name.length > 80 || name.any { it.isWhitespace() }) {
+                Toast.makeText(this,"Введіть один username без пробілів",Toast.LENGTH_SHORT).show(); return@action
+            }
+            results.removeAllViews()
+            status.text = "Підготовка перевірки…"
+            Thread {
+                try {
+                    val cache = java.io.File(filesDir,"maigret-data.json")
+                    val root = if (cache.exists() && cache.length() > 10000) JSONObject(cache.readText(Charsets.UTF_8))
+                        else JSONObject(assets.open("sherlock/data.json").bufferedReader(Charsets.UTF_8).use { it.readText() })
+                    val db = root.optJSONObject("sites") ?: root
+                    val candidates = ArrayList<Pair<String,JSONObject>>()
+                    val keys = db.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        val cfg = db.optJSONObject(key) ?: continue
+                        val tags = cfg.optJSONArray("tags")
+                        var nsfw = false
+                        if (tags != null) for (i in 0 until tags.length()) if (tags.optString(i).equals("nsfw",true)) nsfw = true
+                        if (!nsfw && !cfg.optBoolean("disabled",false) && cfg.optString("url").contains("{username}")) {
+                            candidates.add(key to cfg)
+                        }
+                    }
+                    val sites = candidates.sortedBy { it.second.optInt("alexaRank",Int.MAX_VALUE) }.take(300)
+                    val pool = java.util.concurrent.Executors.newFixedThreadPool(12)
+                    val tasks = sites.map { entry ->
+                        java.util.concurrent.Callable<Pair<String,String>?> {
+                            val (site,cfg) = entry
+                            val checkType = cfg.optString("checkType","message")
+                            // This lightweight adapter supports safe GET probes only.
+                            if (checkType !in listOf("message","status_code","response_url")) return@Callable null
+                            val token = URLEncoder.encode(name,"UTF-8").replace("+","%20")
+                            val profile = cfg.optString("url").replace("{username}",token)
+                            val probe = cfg.optString("urlProbe",profile).replace("{username}",token)
+                            try {
+                                val requestBuilder = Request.Builder().url(probe)
+                                    .header("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
+                                val headers = cfg.optJSONObject("headers")
+                                if (headers != null) {
+                                    val it = headers.keys()
+                                    while (it.hasNext()) { val h = it.next(); requestBuilder.header(h,headers.optString(h)) }
+                                }
+                                val client = http.newBuilder().connectTimeout(7,java.util.concurrent.TimeUnit.SECONDS)
+                                    .readTimeout(9,java.util.concurrent.TimeUnit.SECONDS)
+                                    .callTimeout(12,java.util.concurrent.TimeUnit.SECONDS).followRedirects(true).build()
+                                client.newCall(requestBuilder.get().build()).execute().use { response ->
+                                    val body = response.body?.string().orEmpty().take(1_500_000)
+                                    val found = when(checkType) {
+                                        "status_code" -> response.isSuccessful
+                                        "response_url" -> response.isSuccessful && response.request.url.toString().contains(name,true)
+                                        else -> {
+                                            val present = cfg.optJSONArray("presenseStrs") ?: cfg.optJSONArray("presenceStrs")
+                                            val absent = cfg.optJSONArray("absenceStrs")
+                                            val hasPresence = present == null || present.length() == 0 ||
+                                                (0 until present.length()).any { body.contains(present.optString(it),true) }
+                                            val hasAbsence = absent != null && (0 until absent.length()).any { body.contains(absent.optString(it),true) }
+                                            response.isSuccessful && hasPresence && !hasAbsence
+                                        }
+                                    }
+                                    if (found) site to profile else null
+                                }
+                            } catch (_: Exception) { null }
+                        }
+                    }
+                    val futures = pool.invokeAll(tasks)
+                    pool.shutdown()
+                    val found = futures.mapNotNull { try { it.get() } catch (_: Exception) { null } }
+                    runOnUiThread {
+                        status.text = "Перевірено: ${sites.size} сайтів • потенційні збіги: ${found.size}. Перевіряйте кожне посилання вручну."
+                        results.removeAllViews()
+                        if (found.isEmpty()) addText("Підтверджених збігів цим спрощеним адаптером не знайдено. Частина сайтів може блокувати автоматичні запити.",13f)
+                        found.forEachIndexed { index, item ->
+                            val card = LinearLayout(this@MainActivity).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(10),dp(9),dp(10),dp(9)); setBackgroundColor(panel) }
+                            card.addView(TextView(this@MainActivity).apply { text="${index+1}. ${item.first}"; setTextColor(gold); textSize=15f })
+                            card.addView(TextView(this@MainActivity).apply { text=item.second; setTextColor(0xff9db9e8.toInt()); textSize=12f })
+                            card.setOnClickListener { try { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.second))) } catch (_:Exception) {} }
+                            results.addView(card,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(7) })
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { status.text = "Помилка бази: ${e.localizedMessage ?: e.javaClass.simpleName}" }
+                }
+            }.start()
+        }
+        action("← НАЗАД ДО OSINT") { showOsint() }
+        val cache = java.io.File(filesDir,"maigret-data.json")
+        addText(if(cache.exists()) "Локальна база Maigret: ${try { JSONObject(cache.readText()).optJSONObject("sites")?.length() ?: 0 } catch(_:Exception){0}} сайтів."
+            else "Натисніть «Оновити базу», щоб завантажити Maigret. До цього доступна вбудована база Sherlock.",12f,0xffc9c1ad.toInt())
+        addText("Обмеження: адаптер підтримує базові GET-перевірки. Сайти зі спеціальною авторизацією, POST, CAPTCHA або нестандартними перевірками можуть бути пропущені чи давати хибні результати.",11f,0xffb5b0a5.toInt())
+    }
+
+    private fun showTelegramOsint() {
+        base("OSINT PRO • TELEGRAM")
+        addText("Пошук лише у відкритих Telegram-каналах, публічних сторінках та індексованих згадках. Закриті чати й приховані дані користувачів недоступні.",13f,0xffc9c1ad.toInt())
+        val mode = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,
+                listOf("Публічні згадки / ключові слова","Пошук каналу за username","Згадки Telegram ↔ VK у відкритому вебі"))
+        }
+        content.addView(mode,LinearLayout.LayoutParams(-1,dp(52)))
+        val query = field("Username, назва каналу або ключові слова").apply { setSingleLine(true) }
+        val status = TextView(this).apply { text="Готово до пошуку."; setTextColor(Color.WHITE); setPadding(dp(9),dp(8),dp(9),dp(8)); setBackgroundColor(panel) }
+        content.addView(status)
+        val results = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+        content.addView(results)
+        action("🔎 ШУКАТИ У ПУБЛІЧНИХ ДЖЕРЕЛАХ") {
+            val raw = query.text.toString().trim().removePrefix("@")
+            if(raw.isBlank()){Toast.makeText(this,"Введіть запит",Toast.LENGTH_SHORT).show();return@action}
+            val q = when(mode.selectedItemPosition) {
+                1 -> "site:t.me/$raw OR site:telegram.me/$raw"
+                2 -> "\"$raw\" (site:t.me OR site:vk.com)"
+                else -> "\"$raw\" site:t.me"
+            }
+            status.text="Пошук у відкритих індексах…"
+            results.removeAllViews()
+            Thread {
+                val found=ArrayList<Triple<String,String,String>>()
+                val diagnostics=ArrayList<String>()
+                for(engine in listOf("https://html.duckduckgo.com/html/?q=","https://www.bing.com/search?q=")) {
+                    try {
+                        val url=engine+URLEncoder.encode(q,"UTF-8")
+                        val req=Request.Builder().url(url).header("User-Agent","Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36").build()
+                        http.newCall(req).execute().use { response ->
+                            diagnostics.add("${Uri.parse(url).host}: HTTP ${response.code}")
+                            if(!response.isSuccessful)return@use
+                            val doc=org.jsoup.Jsoup.parse(response.body?.string().orEmpty(),url)
+                            val blocks=if(url.contains("duckduckgo")) doc.select(".result,.web-result") else doc.select("li.b_algo")
+                            for(block in blocks) {
+                                val a=block.selectFirst("a.result__a,h2 a,h3 a,a[href^=http]")?:continue
+                                val href=a.absUrl("href").ifBlank{a.attr("href")}
+                                val title=a.text().trim()
+                                val desc=block.text().take(500)
+                                if(title.length>2 && href.startsWith("http") && found.none{it.second==href}) found.add(Triple(title,href,desc))
+                                if(found.size>=25)break
+                            }
+                        }
+                    } catch(e:Exception){diagnostics.add(e.javaClass.simpleName)}
+                    if(found.size>=25)break
+                }
+                runOnUiThread {
+                    results.removeAllViews()
+                    status.text=if(found.isEmpty()) "Немає результатів або пошукові системи обмежили запит. ${diagnostics.joinToString(" • ")}"
+                        else "Знайдено ${found.size} публічних результатів. Це збіги за текстом, не підтвердження особи."
+                    found.forEachIndexed { i,item ->
+                        val card=LinearLayout(this@MainActivity).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(10),dp(9),dp(10),dp(9));setBackgroundColor(panel)}
+                        card.addView(TextView(this@MainActivity).apply{text="${i+1}. ${item.first}";setTextColor(gold);textSize=15f})
+                        card.addView(TextView(this@MainActivity).apply{text=item.third;setTextColor(Color.WHITE);textSize=12f})
+                        card.addView(TextView(this@MainActivity).apply{text=item.second;setTextColor(0xff9db9e8.toInt());textSize=11f})
+                        card.setOnClickListener{try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(item.second)))}catch(_:Exception){}}
+                        results.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+                    }
+                }
+            }.start()
+        }
+        action("🤖 ВІДКРИТИ БОТ ПОШУКУ ЗА ID") {
+            try { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/tTlbJglhKEWlrFC6q2GG4N8wrBot"))) }
+            catch(_:Exception){Toast.makeText(this,"Telegram не знайдено",Toast.LENGTH_SHORT).show()}
+        }
+        action("🆔 ВІДКРИТИ USERNAME → ID BOT") {
+            try { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/username_to_id_bot"))) }
+            catch(_:Exception){}
+        }
+        action("← НАЗАД ДО OSINT") { showOsint() }
+        addText("ID-боти запускаються зовні: Telegram не дозволяє PRIME AI читати відповіді стороннього бота без його API або коду. Не використовуйте сторонні сервіси для отримання прихованих номерів чи приватного листування.",12f,0xffc9c1ad.toInt())
     }
 
     private fun showCyberLab() {
