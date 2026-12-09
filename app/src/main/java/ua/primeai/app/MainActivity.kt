@@ -619,6 +619,15 @@ class MainActivity : Activity() {
         base("OSINT PRO • Пошук усередині PRIME AI")
         addText("Результати вебпошуку показуються тут, без автоматичного запуску браузера.",14f)
         action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
+        action("🤖 ПОШУК ЗА ID • TELEGRAM-БОТ") {
+            val botUrl = "https://t.me/tTlbJglhKEWlrFC6q2GG4N8wrBot"
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(botUrl)))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Не вдалося відкрити Telegram. Перевірте, чи встановлено Telegram або браузер.", Toast.LENGTH_LONG).show()
+            }
+        }
+        addText("Telegram ID Bot відкривається як зовнішній сервіс. PRIME AI не отримує автоматично його відповіді: для повної API-інтеграції потрібна офіційна документація або окремий API-доступ від розробника бота. Не надсилайте боту паролі, коди входу чи приватні дані без перевірки його власника.", 12f, 0xffc9c1ad.toInt())
         addText("ВІДКРИТІ ДЖЕРЕЛА",17f,gold)
         val kind=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Автовизначення","Телефон","Email","Нікнейм","Ім'я / назва","Домен","IP-адреса","Ключові слова")) }
         content.addView(kind)
