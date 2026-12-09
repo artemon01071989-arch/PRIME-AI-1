@@ -690,6 +690,10 @@ class MainActivity : Activity() {
         base("OSINT PRO • Пошук усередині PRIME AI")
         addText("Результати вебпошуку показуються тут, без автоматичного запуску браузера.",14f)
         action("📞 PHONE OSINT • АНАЛІЗ НОМЕРА") { showPhoneNumberAnalyzer() }
+        action("👤 NAME SEARCH • ПОШУК ЗА ІМЕНЕМ") { showNameSearch() }
+        action("✉️ EMAIL OSINT • ПЕРЕВІРКА ДОМЕНУ") { showEmailOsint() }
+        action("🪪 USERNAME SEARCH • ПОШУК НІКНЕЙМА") { showUsernameSearch() }
+        action("🖼 PHOTO REVERSE • ЗВОРОТНИЙ ПОШУК ФОТО") { showPhotoReverse() }
         action("🧰 X-OSINT • IP / DOMAIN / EMAIL / VIN / CVE") { showXOsintSuite() }
         action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
         action("🧭 MAIGRET • РОЗШИРЕНИЙ ПОШУК USERNAME") { showMaigret() }
@@ -784,6 +788,104 @@ class MainActivity : Activity() {
             privateResults.text=if(snippets.isEmpty())"Збігів не знайдено." else "Збігів: ${snippets.size}\n\n"+snippets.joinToString("\n\n────────\n\n")
         }
         addText("Закриті чати інших людей без їхнього дозволу недоступні. Не вводьте паролі або коди входу у сторонні форми.",12f,0xffc9c1ad.toInt())
+    }
+
+    private fun renderOsintResults(items: List<ua.primeai.app.osint.OsintResult>, diagnostics: List<String> = emptyList()) {
+        if (items.isEmpty()) addText("Результатів не знайдено.", 14f, Color.LTGRAY)
+        items.forEachIndexed { index, item ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                setBackgroundColor(panel)
+            }
+            card.addView(TextView(this).apply { text = "${index + 1}. ${item.title}"; setTextColor(gold); textSize = 15f })
+            card.addView(TextView(this).apply { text = item.snippet.ifBlank { "Опис відсутній" }; setTextColor(Color.WHITE); textSize = 13f })
+            card.addView(TextView(this).apply { text = "${item.source} • НЕПЕРЕВІРЕНО\n${item.url}"; setTextColor(0xff9db9e8.toInt()); textSize = 11f })
+            card.setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) } }
+            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+        }
+        if (diagnostics.isNotEmpty()) addText("Діагностика: " + diagnostics.joinToString(" • "), 11f, 0xffc9c1ad.toInt())
+    }
+
+    private fun showNameSearch() {
+        base("OSINT • ПОШУК ЗА ІМ'ЯМ")
+        addText("Пошук точних згадок і відкритих профілів. Одне ім'я може належати різним людям — збіги не є підтвердженням особи.", 13f, gold)
+        val name = field("Ім'я та прізвище або назва")
+        val context = field("Додатковий контекст: місто, компанія, професія (необов'язково)")
+        val status = TextView(this).apply { setTextColor(Color.WHITE); text = "Готово до пошуку." }
+        content.addView(status)
+        action("🔎 ШУКАТИ ЗА ІМ'ЯМ") {
+            val value = name.text.toString().trim()
+            val extra = context.text.toString().trim()
+            if (value.length < 2) { status.text = "Введіть щонайменше 2 символи."; return@action }
+            status.text = "Шукаю у відкритих джерелах…"
+            Thread {
+                val reports = runCatching { ua.primeai.app.osint.NameSearchHelper().search(value, extra) }
+                runOnUiThread {
+                    status.text = reports.getOrNull()?.let { "Варіантів запиту: ${it.size}" } ?: (reports.exceptionOrNull()?.message ?: "Помилка пошуку")
+                    val all = reports.getOrNull().orEmpty()
+                    val merged = all.flatMap { it.results }.distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(40)
+                    renderOsintResults(merged, all.flatMap { it.diagnostics }.distinct())
+                }
+            }.start()
+        }
+    }
+
+    private fun showEmailOsint() {
+        base("OSINT • EMAIL")
+        addText("Перевірка синтаксису та публічних DNS MX-записів домену. Це не перевіряє власника чи існування конкретної скриньки.", 13f, gold)
+        val email = field("name@example.com")
+        val output = TextView(this).apply { setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10)); setBackgroundColor(panel) }
+        content.addView(output)
+        action("ПЕРЕВІРИТИ EMAIL") {
+            val value = email.text.toString().trim()
+            output.text = "Перевіряю…"
+            Thread {
+                val result = ua.primeai.app.osint.EmailOsintHelper().analyze(value)
+                runOnUiThread {
+                    output.text = buildString {
+                        append("Формат: ${if (result.syntaxValid) "коректний" else "некоректний"}\n")
+                        append("Домен: ${result.domain ?: "—"}\n")
+                        append("MX: ${result.mxHosts.joinToString().ifBlank { "не знайдено" }}\n\n")
+                        append(result.notes.joinToString("\n"))
+                    }
+                }
+            }.start()
+        }
+    }
+
+    private fun showUsernameSearch() {
+        base("OSINT • USERNAME")
+        addText("Пошук відкритих вебзгадок за точним username. Для перевірки профілів на сайтах використовуй також Sherlock і Maigret.", 13f, gold)
+        val username = field("Введіть username без @")
+        val status = TextView(this).apply { setTextColor(Color.WHITE); text = "Готово до пошуку." }
+        content.addView(status)
+        action("ЗНАЙТИ ПУБЛІЧНІ ЗГАДКИ") {
+            status.text = "Шукаю…"
+            Thread {
+                val report = runCatching { ua.primeai.app.osint.UsernameOsintHelper().search(username.text.toString()) }
+                runOnUiThread {
+                    status.text = report.getOrNull()?.let { "Знайдено: ${it.results.size}" } ?: (report.exceptionOrNull()?.message ?: "Помилка")
+                    report.getOrNull()?.let { renderOsintResults(it.results, it.diagnostics) }
+                }
+            }.start()
+        }
+        action("ВІДКРИТИ SHERLOCK") { showSherlock() }
+        action("ВІДКРИТИ MAIGRET") { showMaigret() }
+    }
+
+    private fun showPhotoReverse() {
+        base("OSINT • PHOTO REVERSE")
+        addText("Зворотний пошук допомагає знайти публічні копії або схожі зображення. Не завантажуй чужі приватні фото без дозволу. PRIME AI не відправляє фото непомітно.", 13f, gold)
+        action("ВІДКРИТИ TINEYE • ЗАВАНТАЖИТИ ФОТО ВРУЧНУ") {
+            try { startActivity(Intent(Intent.ACTION_VIEW, ua.primeai.app.osint.PhotoReverseHelper().tinEyePage())) }
+            catch (_: Exception) { Toast.makeText(this, "Не вдалося відкрити сервіс", Toast.LENGTH_SHORT).show() }
+        }
+        action("ВІДКРИТИ GOOGLE LENS") {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lens.google.com/"))) }
+            catch (_: Exception) { Toast.makeText(this, "Не вдалося відкрити сервіс", Toast.LENGTH_SHORT).show() }
+        }
+        addText("Примітка: сторонні сервіси можуть отримати завантажене зображення відповідно до власних умов і політик конфіденційності.", 12f, Color.LTGRAY)
     }
 
     private fun showSherlock() {
