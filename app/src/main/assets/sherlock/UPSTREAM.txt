@@ -1,0 +1,6 @@
+Sherlock username-search site manifest
+Upstream: https://github.com/sherlock-project/sherlock
+Source file: sherlock_project/resources/data.json
+Upstream version: 0.16.2 (repository version at integration time)
+License: MIT; see LICENSE in this directory.
+PRIME AI uses this manifest in a native Android adapter. It does not bundle or execute the upstream Python CLI.
