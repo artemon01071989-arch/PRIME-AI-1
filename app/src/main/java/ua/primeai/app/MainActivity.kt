@@ -181,6 +181,7 @@ class MainActivity : Activity() {
         })
         menuRow("💬  Чат", "AI-помічник") { showHome() }
         menuRow("🔎  OSINT", "Пошук у відкритих і власних джерелах") { showOsint() }
+        menuRow("🕵  Sherlock • Username", "Пошук відкритих профілів на сотнях сайтів") { showSherlock() }
         menuRow("🎨  Фото та генерація", "Створення й обробка зображень") { showImages() }
         menuRow("🧩  Плагіни", "Інтеграції та додаткові модулі") { showPlugins() }
         menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }
@@ -617,6 +618,7 @@ class MainActivity : Activity() {
     private fun showOsint() {
         base("OSINT PRO • Пошук усередині PRIME AI")
         addText("Результати вебпошуку показуються тут, без автоматичного запуску браузера.",14f)
+        action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
         addText("ВІДКРИТІ ДЖЕРЕЛА",17f,gold)
         val kind=Spinner(this).apply { adapter=ArrayAdapter(this@MainActivity,android.R.layout.simple_spinner_dropdown_item,listOf("Автовизначення","Телефон","Email","Нікнейм","Ім'я / назва","Домен","IP-адреса","Ключові слова")) }
         content.addView(kind)
@@ -752,6 +754,158 @@ class MainActivity : Activity() {
             privateResults.text=if(snippets.isEmpty())"Збігів не знайдено." else "Збігів: ${snippets.size}\n\n"+snippets.joinToString("\n\n────────\n\n")
         }
         addText("Закриті чати інших людей без їхнього дозволу недоступні. Не вводьте паролі або коди входу у сторонні форми.",12f,0xffc9c1ad.toInt())
+    }
+
+    private fun showSherlock() {
+        base("OSINT PRO • SHERLOCK")
+        addText("Пошук нікнейма у відкритих профілях за офіційною базою Sherlock. Потрібен інтернет. Приватні дані та паролі не перевіряються.", 13f, 0xffc9c1ad.toInt())
+        val username = field("Введіть username")
+        val status = TextView(this).apply { text = "Готово до пошуку."; setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10)); setBackgroundColor(panel) }
+        content.addView(status)
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(results)
+        fun manifest(): JSONObject {
+            val cache = java.io.File(filesDir, "sherlock-data.json")
+            if (cache.exists() && cache.length() > 1000) return JSONObject(cache.readText(Charsets.UTF_8))
+            return assets.open("sherlock/data.json").bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        }
+        action("🔎 ЗАПУСТИТИ SHERLOCK") {
+            val name = username.text.toString().trim()
+            if (name.isBlank() || name.length > 80) { Toast.makeText(this, "Введіть username до 80 символів", Toast.LENGTH_SHORT).show(); return@action }
+            results.removeAllViews()
+            status.text = "Підготовка перевірки…"
+            Thread {
+                try {
+                    val data = manifest()
+                    val sites = data.keys().asSequence().toList().filter { key ->
+                        val cfg = data.optJSONObject(key)
+                        cfg != null && !cfg.optBoolean("isNSFW", false)
+                    }
+                    val done = java.util.concurrent.atomic.AtomicInteger()
+                    val pool = java.util.concurrent.Executors.newFixedThreadPool(18)
+                    val client = http.newBuilder().connectTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(9, java.util.concurrent.TimeUnit.SECONDS).callTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                        .followRedirects(false).build()
+                    val tasks = sites.map { site ->
+                        java.util.concurrent.Callable {
+                            val cfg = data.optJSONObject(site) ?: JSONObject()
+                            val token = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+                            val profile = cfg.optString("url", "").replace("{}", token)
+                            var state = "UNKNOWN"
+                            var info = "Перевірку не завершено"
+                            try {
+                                val pattern = cfg.optString("regexCheck", "")
+                                if (pattern.isNotBlank() && !Regex(pattern).containsMatchIn(name)) {
+                                    state = "SKIP"
+                                    info = "Нікнейм не відповідає формату"
+                                } else {
+                                    val typeValue = cfg.opt("errorType")
+                                    val types = if (typeValue is JSONArray) (0 until typeValue.length()).map { typeValue.optString(it) }
+                                        else listOf(cfg.optString("errorType", "status_code"))
+                                    val probe = cfg.optString("urlProbe", profile).replace("{}", token)
+                                    val method = cfg.optString("request_method", if (types.contains("status_code") && !types.contains("message")) "HEAD" else "GET").uppercase()
+                                    val req = Request.Builder().url(probe)
+                                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
+                                    when (method) {
+                                        "HEAD" -> req.head()
+                                        "POST" -> {
+                                            val payload = cfg.optJSONObject("request_payload")
+                                            val jsonBody = payload?.toString()?.replace("{}", name) ?: "{}"
+                                            req.post(jsonBody.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                                        }
+                                        else -> req.get()
+                                    }
+                                    client.newCall(req.build()).execute().use { response ->
+                                        val body = response.body?.string().orEmpty().take(350000)
+                                        val code = response.code
+                                        if (code == 403 || code == 429 || code == 503 || code >= 500 ||
+                                            body.contains("challenge-running", true) || body.contains("AwsWafIntegration", true)) {
+                                            state = "UNKNOWN"
+                                            info = "Сайт обмежив запит: HTTP " + code
+                                        } else {
+                                            state = "CLAIMED"
+                                            for (kind in types) {
+                                                if (kind == "message") {
+                                                    val errors = cfg.opt("errorMsg")
+                                                    val messages = if (errors is JSONArray) (0 until errors.length()).map { errors.optString(it) }
+                                                        else if (errors is String) listOf(errors) else emptyList()
+                                                    if (messages.any { it.isNotEmpty() && body.contains(it, true) }) state = "AVAILABLE"
+                                                }
+                                                if (kind == "status_code") {
+                                                    val errorCodes = cfg.opt("errorCode")
+                                                    val codes = if (errorCodes is JSONArray) (0 until errorCodes.length()).map { errorCodes.optInt(it) }
+                                                        else if (errorCodes is Number) listOf(errorCodes.toInt()) else emptyList()
+                                                    if (code in codes || code >= 300 || code < 200) state = "AVAILABLE"
+                                                }
+                                                if (kind == "response_url") {
+                                                    val errorUrl = cfg.optString("errorUrl", "").replace("{}", token)
+                                                    val location = response.header("Location").orEmpty()
+                                                    if (errorUrl.isNotBlank() && location.contains(errorUrl, true)) state = "AVAILABLE"
+                                                }
+                                            }
+                                            info = if (state == "CLAIMED") "Можливий профіль • HTTP " + code else "Профіль не знайдено • HTTP " + code
+                                        }
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                state = "UNKNOWN"
+                                info = e.javaClass.simpleName + ": " + (e.message ?: "").take(60)
+                            } finally {
+                                val n = done.incrementAndGet()
+                                if (n % 10 == 0 || n == sites.size) runOnUiThread { status.text = "Перевірено " + n + " / " + sites.size + " сайтів…" }
+                            }
+                            Triple(site, profile, Pair(state, info))
+                        }
+                    }
+                    val checked = pool.invokeAll(tasks).mapNotNull { try { it.get() } catch (_: Exception) { null } }
+                    pool.shutdown()
+                    val found = checked.filter { it.third.first == "CLAIMED" }.sortedBy { it.first.lowercase() }
+                    val unknown = checked.filter { it.third.first == "UNKNOWN" }
+                    runOnUiThread {
+                        results.removeAllViews()
+                        status.text = "Перевірено " + checked.size + " сайтів • можливих профілів: " + found.size + " • невідомих: " + unknown.size
+                        fun card(item: Triple<String, String, Pair<String, String>>, positive: Boolean) {
+                            val box = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(8), dp(10), dp(8)); setBackgroundColor(panel) }
+                            box.addView(TextView(this@MainActivity).apply { text = item.first; setTextColor(if (positive) gold else 0xffd5b56c.toInt()); textSize = 15f })
+                            box.addView(TextView(this@MainActivity).apply { text = item.third.second; setTextColor(Color.WHITE); textSize = 12f })
+                            box.addView(TextView(this@MainActivity).apply { text = item.second; setTextColor(0xff9db9e8.toInt()); textSize = 11f })
+                            box.setOnClickListener { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.second))) } catch (_: Exception) {} }
+                            results.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+                        }
+                        if (found.isEmpty()) results.addView(TextView(this@MainActivity).apply { text = "Можливих профілів не виявлено. Це не гарантує їх відсутність: деякі сайти блокують автоматичні запити."; setTextColor(Color.WHITE) })
+                        found.forEach { card(it, true) }
+                        if (unknown.isNotEmpty()) {
+                            results.addView(TextView(this@MainActivity).apply { text = "НЕВИЗНАЧЕНІ ВІДПОВІДІ: " + unknown.size; setTextColor(0xffd5b56c.toInt()) })
+                            unknown.take(25).forEach { card(it, false) }
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { status.text = "Помилка Sherlock: " + (e.localizedMessage ?: e.javaClass.simpleName) }
+                }
+            }.start()
+        }
+        action("↻ ОНОВИТИ БАЗУ САЙТІВ") {
+            status.text = "Оновлення офіційної бази…"
+            Thread {
+                try {
+                    val request = Request.Builder().url("https://data.sherlockproject.xyz").header("User-Agent", "PRIME-AI-Sherlock").build()
+                    http.newCall(request).execute().use { response ->
+                        val raw = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) throw IOException("HTTP " + response.code)
+                        val json = JSONObject(raw)
+                        if (json.length() < 100) throw IOException("Неповний список сайтів")
+                        java.io.File(filesDir, "sherlock-data.json").writeText(json.toString(), Charsets.UTF_8)
+                        runOnUiThread { status.text = "Базу оновлено: " + json.length() + " сайтів." }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { status.text = "Оновлення не вдалося: " + (e.localizedMessage ?: e.javaClass.simpleName) + ". Працює вбудована база." }
+                }
+            }.start()
+        }
+        action("← НАЗАД ДО OSINT") { showOsint() }
+        try { addText("Вбудована база: " + manifest().length() + " сайтів. NSFW-ресурси вимкнені.", 12f, 0xffc9c1ad.toInt()) }
+        catch (e: Exception) { addText("Помилка читання бази Sherlock: " + e.message, 12f, 0xffff7777.toInt()) }
+        addText("Результати евристичні: CAPTCHA, WAF та зміни сайтів можуть давати хибні відповіді. Використовуйте лише для законного пошуку відкритої інформації.", 11f, 0xffb5b0a5.toInt())
     }
 
     private fun showCyberLab() {
