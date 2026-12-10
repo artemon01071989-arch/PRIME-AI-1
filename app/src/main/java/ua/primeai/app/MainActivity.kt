@@ -179,26 +179,26 @@ class MainActivity : Activity() {
         drawer.addView(divider, LinearLayout.LayoutParams(-1, dp(1)).apply {
             topMargin = dp(5); bottomMargin = dp(12)
         })
-        menuRow("💬  Чат", "AI-помічник") { showHome() }
-        menuRow("🔎  OSINT", "Пошук у відкритих і власних джерелах") { showOsint() }
-        menuRow("🧠  AGENT HUB", "Усі агенти PRIME AI та їхні можливості") { showAgentHub() }
-        menuRow("🧭  PROFESSIONAL OSINT", "Багатоджерельне дослідження відкритої інформації") { showProfessionalOsint() }
-        menuRow("🔥  FIRECRAWL • WEB AGENT", "Пошук, читання сторінок і збір відкритих даних") { showFirecrawl() }
-        menuRow("🧰  X-OSINT", "IP, DNS, email, VIN і CVE") { showXOsintSuite() }
-        menuRow("🕵  Sherlock • Username", "Пошук відкритих профілів на сотнях сайтів") { showSherlock() }
-        menuRow("🧭  Maigret • Username", "Розширений пошук відкритих профілів") { showMaigret() }
-        menuRow("✈️  Telegram OSINT", "Пошук публічних каналів і згадок") { showTelegramOsint() }
-        menuRow("🎨  Фото та генерація", "Створення й обробка зображень") { showImages() }
-        menuRow("🧩  Плагіни", "Інтеграції та додаткові модулі") { showPlugins() }
-        menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }
-        menuRow("🧪  Digital Engineering Lab", "TruecallerJS, PhoneInfoga, Phunter та інші") { showDigitalEngineeringLab() }
-        menuRow("🕶  The Spys Job • OSINT", "Псевдоніми, домени, email, фото та YouTube") { showTheSpysJobLab() }
-        menuRow("📊  Аналіз", "Аналіз тексту, файлів і даних") { showAnalysis() }
-        menuRow("📚  Навчання", "Пояснення та навчальні завдання") { showLearning() }
-        menuRow("🔐  Захищені сховища", "Довірені джерела та дозволи") { showTrustedSources() }
-        menuRow("☎️  TEL-AGENT CONNECT", "Керування власним AI-телефонним сервером") { showTelAgentConnect() }
-        menuRow("🔗  Акаунти", "Підключені сервіси") { showAccounts() }
-        menuRow("📱  Віддалений доступ", "Власні пристрої та дозволені файли") { showRemoteAccess() }
+        menuRow("💬  Чат", "Головний AI-помічник") { showHome() }
+        menuRow("🧠  Агенти та дослідження", "Усі агенти, OSINT і веб-пошук") {
+            android.app.AlertDialog.Builder(this).setTitle("Агенти та дослідження")
+                .setItems(arrayOf("AGENT HUB", "Professional OSINT", "OSINT • загальний пошук", "Firecrawl • Web Agent", "X-OSINT", "Sherlock", "Maigret", "Telegram OSINT", "The Spys Job")) { _, which ->
+                    when(which) { 0 -> showAgentHub(); 1 -> showProfessionalOsint(); 2 -> showOsint(); 3 -> showFirecrawl(); 4 -> showXOsintSuite(); 5 -> showSherlock(); 6 -> showMaigret(); 7 -> showTelegramOsint(); else -> showTheSpysJobLab() }
+                }.show()
+        }
+        menuRow("🎨  Медіа та стиль", "Пошук, створення, редагування, бібліотека й стиль") { showMediaWorkspace() }
+        menuRow("🧰  Інструменти", "Кіберлабораторія, інженерія та аналіз") {
+            android.app.AlertDialog.Builder(this).setTitle("Інструменти")
+                .setItems(arrayOf("Cyber Lab", "Digital Engineering Lab", "Аналіз даних", "Навчання")) { _, which ->
+                    when(which) { 0 -> showCyberLab(); 1 -> showDigitalEngineeringLab(); 2 -> showAnalysis(); else -> showLearning() }
+                }.show()
+        }
+        menuRow("🔐  Дані та підключення", "Плагіни, акаунти, сховища й доступ") {
+            android.app.AlertDialog.Builder(this).setTitle("Дані та підключення")
+                .setItems(arrayOf("Плагіни", "Захищені сховища", "Акаунти", "Віддалений доступ", "TEL-AGENT CONNECT")) { _, which ->
+                    when(which) { 0 -> showPlugins(); 1 -> showTrustedSources(); 2 -> showAccounts(); 3 -> showRemoteAccess(); else -> showTelAgentConnect() }
+                }.show()
+        }
         val spacer = View(this)
         drawer.addView(spacer, LinearLayout.LayoutParams(1, 0, 1f))
         drawer.addView(View(this).apply { setBackgroundColor(0xff49402d.toInt()) },
@@ -575,9 +575,14 @@ class MainActivity : Activity() {
                 "УВІМКНЕНО EXPERT MODE. Працюй як досвідчений технічний і дослідницький асистент: спочатку коротко сформулюй задачу; потім дай структурований аналіз, припущення, обмеження, варіанти рішень і практичні кроки. Для коду наводь повні узгоджені приклади, пояснюй залежності та додавай тести/перевірки. Для OSINT відокремлюй факт, твердження джерела й гіпотезу; додавай посилання, час і рівень підтвердження, не встановлюй особу за одним збігом. Якщо даних недостатньо — прямо зазначай невизначеність і став одне найважливіше уточнення. Не вигадуй API, результати, джерела чи виконані дії. Цей режим змінює глибину та структуру відповіді, але не скасовує правила безпеки, приватності чи закон."
             else
                 "EXPERT MODE ВИМКНЕНО. Використовуй звичайну глибину відповіді."
+            val styleInstruction = when (prefs.getString("assistant_style", "Звичайний")) {
+                "Різкий" -> "Стиль: прямий, короткий і різкий, але без образ та приниження."
+                "З лайкою" -> "Стиль: допускається помірна ненаправлена лайка як розмовний акцент."
+                else -> "Стиль: звичайний, ввічливий і нейтральний."
+            }
             val requestMessages = JSONArray().put(JSONObject().put(
                 "role", "system"
-            ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. $topicModeInstruction $expertModeInstruction Не вигадуй фактів."))
+            ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. $topicModeInstruction $expertModeInstruction $styleInstruction Не вигадуй фактів."))
             for (i in 0 until messages.length()) requestMessages.put(messages.getJSONObject(i))
             val body = JSONObject()
                 .put("messages", requestMessages)
@@ -2269,6 +2274,51 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
         var clean=baseUrl.trim().trimEnd('/')
         if(clean.endsWith("/chat/completions")) clean=clean.removeSuffix("/chat/completions")
         return if(clean.endsWith("/v1")) "$clean/images/generations" else "$clean/v1/images/generations"
+    }
+
+    private fun showMediaWorkspace() {
+        base("MEDIA WORKSPACE • МЕДІА ТА СТИЛЬ")
+        addText("Єдиний простір для пошуку, створення й редагування медіа та налаштування стилю PRIME AI.", 14f, gold)
+        addText("СТИЛЬ СПІЛКУВАННЯ", 14f, gold)
+        val style = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Звичайний", "Різкий", "З лайкою"))
+            setSelection(listOf("Звичайний", "Різкий", "З лайкою").indexOf(prefs.getString("assistant_style", "Звичайний")).coerceAtLeast(0))
+        }
+        content.addView(style, LinearLayout.LayoutParams(-1, dp(52)))
+        action("ЗБЕРЕГТИ СТИЛЬ") { prefs.edit().putString("assistant_style", style.selectedItem.toString()).apply(); Toast.makeText(this, "Стиль збережено", Toast.LENGTH_SHORT).show() }
+        addText("ПОШУК ФОТО ТА ВІДЕО У ВІДКРИТИХ ДЖЕРЕЛАХ", 14f, gold)
+        val query = field("Що шукати?")
+        val adultGate = CheckBox(this).apply { text = "Мені є 18 років — дозволяю законний дорослий пошук"; setTextColor(Color.WHITE); buttonTintList = android.content.res.ColorStateList.valueOf(gold) }
+        content.addView(adultGate)
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(results)
+        action("🔎 ШУКАТИ") {
+            val term = query.text.toString().trim()
+            if (term.isBlank()) { Toast.makeText(this, "Введи запит", Toast.LENGTH_SHORT).show(); return@action }
+            val adult = Regex("(?i)\\b(porn|porno|xxx|nude|nudes|sex|эрот|порно|нюд|интим)\\b")
+            if (adult.containsMatchIn(term) && !adultGate.isChecked) { Toast.makeText(this, "Для дорослого пошуку підтверди 18+", Toast.LENGTH_LONG).show(); return@action }
+            results.removeAllViews()
+            results.addView(TextView(this).apply { text = "Шукаю…"; setTextColor(gold) })
+            Thread {
+                val report = ua.primeai.app.osint.OpenWebSearchHelper().search(term, 20)
+                runOnUiThread {
+                    results.removeAllViews()
+                    if (report.results.isEmpty()) results.addView(TextView(this@MainActivity).apply { text = "Результатів немає. " + report.diagnostics.joinToString(" • "); setTextColor(Color.WHITE) })
+                    report.results.forEachIndexed { index, item ->
+                        val card = TextView(this@MainActivity).apply {
+                            text = "\${index + 1}. \${item.title}\\n\${item.snippet}\\n\${item.source} • \${item.url}"
+                            textSize = 13f; setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10)); setBackgroundColor(panel)
+                            setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) } }
+                        }
+                        results.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                    }
+                }
+            }.start()
+        }
+        addText("AI-СТУДІЯ ТА БІБЛІОТЕКА", 14f, gold)
+        action("🎨 СТВОРИТИ / РЕДАГУВАТИ ЗОБРАЖЕННЯ") { showImages() }
+        action("🗂 МОЯ МЕДІАБІБЛІОТЕКА") { showImages() }
+        addText("Дорослий пошук — лише після підтвердження 18+ і лише для законного публічного контенту. Інтимні зображення реальних людей без їхньої згоди та сексуальний контент із неповнолітніми не підтримуються. Генерація художньої оголеності дорослих залежить від правил підключеного провайдера.", 12f, 0xffc9c1ad.toInt())
     }
 
     private fun showImages() {
