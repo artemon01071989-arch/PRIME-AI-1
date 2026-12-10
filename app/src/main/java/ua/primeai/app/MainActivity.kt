@@ -2872,6 +2872,7 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
                 "Публічна організація" -> "\"$raw\""
                 else -> raw
             }
+            val includeFirecrawl = useFirecrawl.isChecked
             status.text = "Пошук у DuckDuckGo, Bing та Yahoo…"
             output.text = "Збираю результати та діагностику джерел…"
             Thread {
@@ -2881,7 +2882,7 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
                     ua.primeai.app.osint.OsintSearchReport(searchQuery, emptyList(), listOf("Помилка: ${e.message.orEmpty()}"))
                 }
                 var firecrawlText = ""
-                if (useFirecrawl.isChecked) {
+                if (includeFirecrawl) {
                     val key = FirecrawlKeyStore(this).get()
                     if (key.isBlank()) {
                         firecrawlText = "\n\nFIRECRAWL: ключ не налаштовано — пропущено."
