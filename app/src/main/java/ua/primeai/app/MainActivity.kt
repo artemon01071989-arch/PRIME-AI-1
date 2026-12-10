@@ -1678,7 +1678,7 @@ class MainActivity : Activity() {
         token.setSingleLine(true)
         token.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         token.transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
-        token.setText(OsintGatewayKeyStore(this).get())
+        token.setText(ua.primeai.app.osint.OsintGatewayKeyStore(this).get())
         val status = TextView(this).apply {
             text = "Стан: сервер не перевірено"
             textSize = 13f; setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -1693,7 +1693,7 @@ class MainActivity : Activity() {
                 return@action
             }
             prefs.edit().putString("prime_osint_gateway_url", url).apply()
-            OsintGatewayKeyStore(this).save(secret)
+            ua.primeai.app.osint.OsintGatewayKeyStore(this).save(secret)
             status.text = "Адресу та ключ збережено. Ключ зашифровано Android Keystore."
             Toast.makeText(this, "Підключення збережено", Toast.LENGTH_SHORT).show()
         }
@@ -1784,7 +1784,7 @@ class MainActivity : Activity() {
                 return@action
             }
             prefs.edit().putString("prime_osint_gateway_url", url).apply()
-            OsintGatewayKeyStore(this).save(secret)
+            ua.primeai.app.osint.OsintGatewayKeyStore(this).save(secret)
             output.text = "Запускаю пасивний пошук…"
             Thread {
                 try {
