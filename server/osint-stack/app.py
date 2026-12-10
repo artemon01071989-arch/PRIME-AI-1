@@ -23,7 +23,7 @@ POOL = ThreadPoolExecutor(max_workers=2)
 LOCK = threading.Lock()
 SCANS: dict[str, dict[str, Any]] = {}
 TOOLS = {
-    "theHarvester": ("/opt/theHarvester/theHarvester.py", "theHarvester"),
+    "theHarvester": ("/usr/local/bin/theHarvester", "theHarvester"),
     "SpiderFoot": ("/opt/spiderfoot/sf.py", "sf.py"),
     "recon-ng": ("/opt/recon-ng/recon-ng", "recon-ng"),
 }
