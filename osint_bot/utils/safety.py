@@ -9,15 +9,15 @@ def validate_target(target_type: str, raw: str) -> str:
     value = raw.strip()
     if target_type == "domain":
         value = value.lower().rstrip(".")
-        if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}", value):
+        if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}", value):
             raise ValueError("Вкажіть повний публічний домен, наприклад example.com.")
         return value
     if target_type == "email":
-        if not re.fullmatch(r"[^\\s@]{1,64}@[^\\s@]{1,190}\\.[A-Za-z]{2,63}", value):
+        if not re.fullmatch(r"[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,63}", value):
             raise ValueError("Некоректний формат email.")
         return value
     if target_type == "phone":
-        if not re.fullmatch(r"\\+?[0-9 ()-]{7,24}", value):
+        if not re.fullmatch(r"\+?[0-9 ()-]{7,24}", value):
             raise ValueError("Вкажіть номер у міжнародному форматі.")
         return re.sub(r"[ ()-]", "", value)
     if target_type == "ip":
@@ -52,4 +52,4 @@ def parse_scan_command(text: str):
 
 
 def safe_url(value: str) -> bool:
-    return bool(re.fullmatch(r"https?://[^\\s<>\\"']+", value, re.IGNORECASE))
+    return bool(re.fullmatch(r"""https?://[^\s<>"']+""", value, re.IGNORECASE))
