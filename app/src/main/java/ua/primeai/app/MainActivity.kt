@@ -2882,14 +2882,14 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
             val item = OsintCaseStore(this).list().lastOrNull()
             val results = item?.optJSONArray("results")
             output.text = if (item == null) "Збережених справ поки немає." else buildString {
-                append("СПРАВА: ").append(item.optString("query")).append("\\n")
-                append("ЗБЕРЕЖЕНО: ").append(item.optLong("savedAt")).append("\\n\\n")
+                append("СПРАВА: ").append(item.optString("query")).append("\n")
+                append("ЗБЕРЕЖЕНО: ").append(item.optLong("savedAt")).append("\n\n")
                 if (results != null) for (index in 0 until results.length()) {
                     val hit = results.optJSONObject(index) ?: continue
-                    append(index + 1).append(". ").append(hit.optString("title")).append("\\n")
-                    append(hit.optString("url")).append("\\n")
-                    append(hit.optString("snippet")).append("\\n")
-                    append("Джерело: ").append(hit.optString("source")).append(" • НЕ ПЕРЕВІРЕНО\\n\\n")
+                    append(index + 1).append(". ").append(hit.optString("title")).append("\n")
+                    append(hit.optString("url")).append("\n")
+                    append(hit.optString("snippet")).append("\n")
+                    append("Джерело: ").append(hit.optString("source")).append(" • НЕ ПЕРЕВІРЕНО\n\n")
                 }
                 append("Автоматичні результати є зачіпками, а не підтвердженням особи чи факту.")
             }
