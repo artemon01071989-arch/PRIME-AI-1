@@ -1,0 +1,47 @@
+# PRIME AI — Agent Hub & Professional OSINT
+
+## Product direction
+The Android application is the Ukrainian-language, black/gold control surface. A separate backend is the preferred place for heavyweight orchestration (AutoGPT), web crawling, scheduled jobs and optional model serving. The phone remains the primary client and may perform lightweight/offline tasks.
+
+## Agent directory
+The app registry is in `PrimeAgentCatalog.kt`. It lists:
+- PRIME Orchestrator
+- Professional OSINT
+- Web Research / Firecrawl
+- Sherlock and Maigret username research
+- Phone & Email
+- Photo Intelligence
+- Telegram OSINT
+- Data Analyst
+- Code Engineer
+- Cyber Lab
+- Automation Agent
+- Image Studio
+- Digital Engineering
+- Document & Report
+
+Each card describes what is available and explicitly labels partial or backend-dependent capabilities. A registry entry is not a claim that a remote service is configured.
+
+## Professional OSINT workflow
+The mobile workflow accepts a research query and optional identifier category, runs public-web search through DuckDuckGo, Bing and Yahoo adapters, deduplicates URLs, shows provider diagnostics, and optionally adds Firecrawl results when the user has configured their own key. Results are leads, not identity verification. Reports should preserve source URL, source engine and retrieval time.
+
+Recommended next backend stages:
+1. Normalize evidence into case, entity, observation and source records.
+2. Add GDELT, Wikidata, GitHub, ICANN RDAP, DNS-over-HTTPS and Wayback adapters already represented in the OSINT expansion work.
+3. Add Firecrawl search/scrape/agent orchestration behind a backend proxy to protect keys.
+4. Add cross-source corroboration, confidence rationale, timeline and relationship graph.
+5. Add exportable report with query history, collection timestamp, citations and limitations.
+
+## Privacy, legality and evidence handling
+- Search public information or information the user owns / is authorized to access.
+- Never attempt password guessing, OTP interception, account takeover, private-profile extraction, hidden subscriber lookup or leaked-data access.
+- Do not upload photos without a separate, explicit user action.
+- Do not infer that a phone number, photo or username identifies a person from one search hit.
+- Keep facts, source claims and analyst hypotheses separate; record contradictions and collection time.
+- Use source terms, rate limits, robots rules and applicable law.
+
+## Provider strategy
+Free/no-key public endpoints may be enabled by default when their terms and availability allow. Optional API providers are configured by the user in app settings or backend secrets. Paid services must never be activated without explicit consent. API credentials must not be committed to source code or embedded in the APK.
+
+## Current limitations
+This feature adds a usable on-device agent directory and a public-web professional OSINT search screen. It does not itself deploy AutoGPT, create API accounts, unlock paid Firecrawl features, or guarantee exhaustive search. Backend orchestration, case database, graph visualization, report export and additional social network OAuth integrations remain separate implementation stages.
