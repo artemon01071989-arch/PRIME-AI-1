@@ -1,7 +1,7 @@
 name: Android build and emulator tests
 on:
   push:
-    branches: [ main, feature/osint-search-expansion, feature/firecrawl-osint ]
+    branches: [ main, feature/osint-search-expansion, feature/firecrawl-osint, feature/prime-agent-hub-professional-osint ]
   pull_request:
     branches: [ main, feature/firecrawl-osint, feature/osint-search-expansion ]
   workflow_dispatch:

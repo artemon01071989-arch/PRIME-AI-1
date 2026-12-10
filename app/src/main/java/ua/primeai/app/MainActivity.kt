@@ -181,6 +181,8 @@ class MainActivity : Activity() {
         })
         menuRow("💬  Чат", "AI-помічник") { showHome() }
         menuRow("🔎  OSINT", "Пошук у відкритих і власних джерелах") { showOsint() }
+        menuRow("🧠  AGENT HUB", "Усі агенти PRIME AI та їхні можливості") { showAgentHub() }
+        menuRow("🧭  PROFESSIONAL OSINT", "Багатоджерельне дослідження відкритої інформації") { showProfessionalOsint() }
         menuRow("🔥  FIRECRAWL • WEB AGENT", "Пошук, читання сторінок і збір відкритих даних") { showFirecrawl() }
         menuRow("🧰  X-OSINT", "IP, DNS, email, VIN і CVE") { showXOsintSuite() }
         menuRow("🕵  Sherlock • Username", "Пошук відкритих профілів на сотнях сайтів") { showSherlock() }
@@ -2762,4 +2764,266 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
         addText("Локальна модель ще не встановлена. Без інтернету чат AI поки не працює.",13f)
         addText("Версія PRIME AI 0.4.0 • Українська мова")
     }
+
+    private fun showAgentHub() {
+        base("AGENT HUB • УСІ АГЕНТИ PRIME AI")
+        addText("Єдиний каталог агентів. Позначення статусу показує, що реально доступно зараз, а що потребує окремого сервера, провайдера або дозволеного підключення.", 13f, gold)
+        PrimeAgentCatalog.all.forEach { agent ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(panel)
+                    setStroke(dp(1), 0xff6d572d.toInt())
+                    cornerRadius = dp(12).toFloat()
+                }
+            }
+            card.addView(TextView(this).apply {
+                text = agent.title
+                textSize = 16f
+                setTextColor(gold)
+            })
+            card.addView(TextView(this).apply {
+                text = agent.description + "\n\nМожливості: " + agent.capability + "\nСтатус: " + agent.availability
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                setPadding(0, dp(5), 0, dp(5))
+            })
+            val open = Button(this).apply {
+                text = when (agent.id) {
+                    "osint_pro" -> "ВІДКРИТИ PROFESSIONAL OSINT"
+                    "web_research" -> "ВІДКРИТИ FIRECRAWL"
+                    "sherlock" -> "ВІДКРИТИ SHERLOCK"
+                    "maigret" -> "ВІДКРИТИ MAIGRET"
+                    "telegram" -> "ВІДКРИТИ TELEGRAM OSINT"
+                    "photo", "image_studio" -> "ВІДКРИТИ ФОТО ТА ГЕНЕРАЦІЮ"
+                    "cyber_lab", "digital_engineering" -> "ВІДКРИТИ DIGITAL / CYBER LAB"
+                    "data_analyst" -> "ВІДКРИТИ АНАЛІЗ"
+                    "document_writer", "code_engineer", "orchestrator", "automation", "phone_email" -> "ВІДКРИТИ ЧАТ / OSINT"
+                    else -> "ВІДКРИТИ"
+                }
+                setTextColor(gold)
+                setOnClickListener {
+                    when (agent.id) {
+                        "osint_pro" -> showProfessionalOsint()
+                        "web_research" -> showFirecrawl()
+                        "sherlock" -> showSherlock()
+                        "maigret" -> showMaigret()
+                        "telegram" -> showTelegramOsint()
+                        "photo", "image_studio" -> showImages()
+                        "cyber_lab" -> showCyberLab()
+                        "digital_engineering" -> showDigitalEngineeringLab()
+                        "data_analyst" -> showAnalysis()
+                        "phone_email" -> showOsint()
+                        else -> showHome()
+                    }
+                }
+            }
+            card.addView(open)
+            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+    }
+
+    private fun showProfessionalOsint() {
+        base("PROFESSIONAL OSINT • ДОСЛІДЖЕННЯ")
+        addText("Пошук виконується лише у відкритих вебджерелах. Введіть запит або ідентифікатор, а не пароль чи код доступу. Результати є зачіпками, а не підтвердженням особи.", 13f, gold)
+        val category = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Загальний пошук", "Ім'я / назва", "Телефон", "Email", "Username", "Домен / сайт", "Публічна організація"))
+        }
+        content.addView(category, LinearLayout.LayoutParams(-1, dp(50)))
+        val query = field("Введіть запит для відкритого пошуку…")
+        val useFirecrawl = CheckBox(this).apply {
+            text = "Додати Firecrawl Search (потрібен власний API key)"
+            setTextColor(Color.WHITE)
+            isChecked = false
+        }
+        content.addView(useFirecrawl)
+        val status = TextView(this).apply {
+            text = "Очікує запиту."
+            textSize = 13f
+            setTextColor(gold)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(panel)
+        }
+        content.addView(status)
+        var latestReport: ua.primeai.app.osint.OsintSearchReport? = null
+        val output = TextView(this).apply {
+            text = "Звіт з'явиться тут. Зберігайте посилання на першоджерела та перевіряйте важливі твердження незалежно."
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setTextIsSelectable(true)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel)
+        }
+        content.addView(output, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        action("ЗБЕРЕГТИ ЗВІТ У ЗАШИФРОВАНУ СПРАВУ") {
+            val report = latestReport
+            if (report == null) {
+                Toast.makeText(this, "Спочатку виконайте пошук", Toast.LENGTH_SHORT).show()
+            } else {
+                val id = OsintCaseStore(this).save(report)
+                Toast.makeText(this, "Збережено локально • ${id.take(8)}", Toast.LENGTH_LONG).show()
+            }
+        }
+        action("МОЇ ЗБЕРЕЖЕНІ OSINT-СПРАВИ") {
+            val cases = OsintCaseStore(this).list()
+            output.text = if (cases.isEmpty()) "Збережених справ поки немає." else buildString {
+                append("ЗАШИФРОВАНІ ЛОКАЛЬНІ СПРАВИ: ${cases.size}\n\n")
+                cases.forEachIndexed { index, item ->
+                    append(index + 1).append(". ").append(item.optString("query")).append("\n")
+                    append("ID: ").append(item.optString("id")).append("\n")
+                    append("Посилань: ").append(item.optJSONArray("results")?.length() ?: 0).append("\n\n")
+                }
+                append("Справи зберігаються на цьому пристрої в зашифрованому вигляді.")
+            }
+        }
+        action("ВІДКРИТИ ОСТАННЮ ЗБЕРЕЖЕНУ СПРАВУ") {
+            val item = OsintCaseStore(this).list().lastOrNull()
+            val results = item?.optJSONArray("results")
+            output.text = if (item == null) "Збережених справ поки немає." else buildString {
+                append("СПРАВА: ").append(item.optString("query")).append("\n")
+                append("ЗБЕРЕЖЕНО: ").append(item.optLong("savedAt")).append("\n\n")
+                if (results != null) for (index in 0 until results.length()) {
+                    val hit = results.optJSONObject(index) ?: continue
+                    append(index + 1).append(". ").append(hit.optString("title")).append("\n")
+                    append(hit.optString("url")).append("\n")
+                    append(hit.optString("snippet")).append("\n")
+                    append("Джерело: ").append(hit.optString("source")).append(" • НЕ ПЕРЕВІРЕНО\n\n")
+                }
+                append("Автоматичні результати є зачіпками, а не підтвердженням особи чи факту.")
+            }
+        }
+        action("ПОДІЛИТИСЯ / ЕКСПОРТУВАТИ ЗВІТ") {
+            val reportText = output.text?.toString().orEmpty()
+            if (reportText.isBlank()) {
+                Toast.makeText(this, "Немає звіту для експорту", Toast.LENGTH_SHORT).show()
+            } else {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "PRIME AI • OSINT report")
+                    putExtra(Intent.EXTRA_TEXT, reportText)
+                }
+                startActivity(Intent.createChooser(send, "Експортувати OSINT-звіт"))
+            }
+        }
+        action("ПОЧАТИ ПРОФЕСІЙНИЙ ПОШУК") {
+            val raw = query.text.toString().trim()
+            if (raw.length < 2) {
+                Toast.makeText(this, "Введіть щонайменше 2 символи", Toast.LENGTH_SHORT).show()
+                return@action
+            }
+            val type = category.selectedItem.toString()
+            val searchQuery = when (type) {
+                "Телефон" -> "\"$raw\" OR $raw"
+                "Email" -> "\"$raw\""
+                "Username" -> "\"$raw\" profile"
+                "Домен / сайт" -> "site:$raw OR \"$raw\""
+                "Ім'я / назва" -> "\"$raw\""
+                "Публічна організація" -> "\"$raw\""
+                else -> raw
+            }
+            val includeFirecrawl = useFirecrawl.isChecked
+            status.text = "Пошук у DuckDuckGo, Bing та Yahoo…"
+            output.text = "Збираю результати та діагностику джерел…"
+            Thread {
+                val webReport = try {
+                    ua.primeai.app.osint.OpenWebSearchHelper().search(searchQuery, 30)
+                } catch (e: Exception) {
+                    ua.primeai.app.osint.OsintSearchReport(searchQuery, emptyList(), listOf("Помилка вебпошуку: ${e.message.orEmpty()}"))
+                }
+                val extraResults = ArrayList<ua.primeai.app.osint.OsintResult>()
+                val extraDiagnostics = ArrayList<String>()
+                try {
+                    when (type) {
+                        "Ім'я / назва" -> {
+                            ua.primeai.app.osint.NameSearchHelper().search(raw).forEach { extraResults.addAll(it.results); extraDiagnostics.addAll(it.diagnostics) }
+                        }
+                        "Username" -> {
+                            val r = ua.primeai.app.osint.UsernameOsintHelper().search(raw)
+                            extraResults.addAll(r.results); extraDiagnostics.addAll(r.diagnostics)
+                        }
+                        "Телефон" -> {
+                            val p = ua.primeai.app.osint.PhoneOsintHelper().analyze(raw)
+                            extraDiagnostics.add("PHONE • E.164: ${p.normalizedE164 ?: "не визначено"} • Регіон: ${p.region ?: "невідомий"} • Можливий: ${p.possible} • Валідний за планом: ${p.validByNumberingPlan}")
+                            extraDiagnostics.addAll(p.notes)
+                        }
+                        "Email" -> {
+                            val e = ua.primeai.app.osint.EmailOsintHelper().analyze(raw)
+                            extraDiagnostics.add("EMAIL • Формат: ${if (e.syntaxValid) "коректний" else "некоректний"} • Домен: ${e.domain ?: "не визначено"}")
+                            extraDiagnostics.add("MX: ${if (e.mxHosts.isEmpty()) "не знайдено" else e.mxHosts.joinToString(", ")}")
+                            extraDiagnostics.addAll(e.notes)
+                        }
+                        "Домен / сайт" -> {
+                            val r = ua.primeai.app.osint.OpenDataOsintHelper().lookupDomain(raw)
+                            extraResults.addAll(r.results); extraDiagnostics.addAll(r.diagnostics)
+                        }
+                        "Публічна організація", "Загальний пошук" -> {
+                            val r = ua.primeai.app.osint.OpenDataOsintHelper().searchPublicMentions(searchQuery, 25)
+                            extraResults.addAll(r.results); extraDiagnostics.addAll(r.diagnostics)
+                        }
+                    }
+                } catch (e: Exception) {
+                    extraDiagnostics.add("Спеціалізований модуль: ${e.message.orEmpty()}")
+                }
+                var report = ua.primeai.app.osint.OsintSearchReport(
+                    searchQuery,
+                    (webReport.results + extraResults).distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(50),
+                    (webReport.diagnostics + extraDiagnostics).distinct(),
+                    webReport.searchedAtEpochMs
+                )
+                var firecrawlText = ""
+                if (includeFirecrawl) {
+                    val key = FirecrawlKeyStore(this).get()
+                    if (key.isBlank()) {
+                        firecrawlText = "\n\nFIRECRAWL: ключ не налаштовано — пропущено."
+                    } else {
+                        try {
+                            val fc = ua.primeai.app.osint.FirecrawlOsintHelper(key).search(searchQuery, 20)
+                            val firecrawlHits = fc.results.map { hit ->
+                                ua.primeai.app.osint.OsintResult(
+                                    hit.title.ifBlank { hit.url }, hit.url, hit.description,
+                                    "Firecrawl", "web", ua.primeai.app.osint.OsintResult.Confidence.UNVERIFIED
+                                )
+                            }
+                            report = report.copy(
+                                results = (report.results + firecrawlHits)
+                                    .distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(60),
+                                diagnostics = (report.diagnostics + "Firecrawl: ${fc.message}").distinct()
+                            )
+                            firecrawlText = "\n\n=== FIRECRAWL ===\n${fc.message}"
+                        } catch (e: Exception) {
+                            firecrawlText = "\n\nFIRECRAWL: помилка — ${e.message.orEmpty()}"
+                        }
+                    }
+                }
+                val assessment = ua.primeai.app.osint.OsintEvidenceAnalyzer.assess(report.results)
+                val rendered = buildString {
+                    append("ЗАПИТ: ").append(searchQuery).append("\n")
+                    append("ЧАС: ").append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(report.searchedAtEpochMs)))
+                    append("\nЗНАЙДЕНО: ").append(report.results.size).append("\n\n")
+                    append("ОЦІНКА ДЖЕРЕЛ: ").append(assessment.label).append("\n")
+                    append("Унікальних доменів: ").append(assessment.distinctDomains)
+                    append(" • Пошукових систем: ").append(assessment.distinctSearchEngines).append("\n")
+                    append(assessment.limitations).append("\n\n")
+                    report.results.forEachIndexed { index, hit ->
+                        append(index + 1).append(". ").append(hit.title).append("\n")
+                        append(hit.url).append("\n")
+                        if (hit.snippet.isNotBlank()) append(hit.snippet).append("\n")
+                        append("Джерело пошуку: ").append(hit.source).append(" • Статус: НЕ ПЕРЕВІРЕНО\n\n")
+                    }
+                    append("ДІАГНОСТИКА:\n").append(report.diagnostics.joinToString("\n"))
+                    append(firecrawlText)
+                    append("\n\nОЦІНКА: результати автоматичного пошуку не підтверджують особу, власника номера чи правдивість твердження. Перевірте першоджерела та шукайте незалежне підтвердження.")
+                }
+                runOnUiThread {
+                    latestReport = report
+                    status.text = "Пошук завершено • ${report.results.size} результатів"
+                    output.text = rendered.take(28000)
+                }
+            }.start()
+        }
+        addText("Професійний протокол: зафіксуйте запит і час збору; перевірте першоджерела; зіставте незалежні джерела; відокремлюйте підтверджені факти від припущень; зазначайте суперечності. Не шукайте закриті профілі, приватні чати, приховані абонентські дані чи витоки.", 12f, 0xffc9c1ad.toInt())
+    }
+
 }
