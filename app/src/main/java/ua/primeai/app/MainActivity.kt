@@ -181,6 +181,7 @@ class MainActivity : Activity() {
         })
         menuRow("💬  Чат", "AI-помічник") { showHome() }
         menuRow("🔎  OSINT", "Пошук у відкритих і власних джерелах") { showOsint() }
+        menuRow("🔥  FIRECRAWL • WEB AGENT", "Пошук, читання сторінок і збір відкритих даних") { showFirecrawl() }
         menuRow("🧰  X-OSINT", "IP, DNS, email, VIN і CVE") { showXOsintSuite() }
         menuRow("🕵  Sherlock • Username", "Пошук відкритих профілів на сотнях сайтів") { showSherlock() }
         menuRow("🧭  Maigret • Username", "Розширений пошук відкритих профілів") { showMaigret() }
@@ -720,6 +721,7 @@ class MainActivity : Activity() {
         action("🪪 USERNAME SEARCH • ПОШУК НІКНЕЙМА") { showUsernameSearch() }
         action("🖼 PHOTO REVERSE • ЗВОРОТНИЙ ПОШУК ФОТО") { showPhotoReverse() }
         action("🧩 OPEN DATA API • GDELT / WIKIDATA / RDAP / DNS / GITHUB") { showOpenDataSearch() }
+        action("🔥 FIRECRAWL • ПОШУК / SCRAPE / AI AGENT") { showFirecrawl() }
         action("🧰 X-OSINT • IP / DOMAIN / EMAIL / VIN / CVE") { showXOsintSuite() }
         action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
         action("🧭 MAIGRET • РОЗШИРЕНИЙ ПОШУК USERNAME") { showMaigret() }
@@ -2625,6 +2627,92 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
         action("X Developer Platform") { try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://developer.x.com/")))}catch(_:Exception){} }
         action("Discord Developer Portal") { try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://discord.com/developers/applications")))}catch(_:Exception){} }
         addText("Особистий Telegram-акаунт і приватні чати потребують окремої TDLib/Telegram API авторизації з підтвердженням входу. Bot API не надає доступу до історії приватних чатів користувача.",12f,0xffc9c1ad.toInt())
+    }
+
+
+    private fun showFirecrawl() {
+        base("FIRECRAWL • WEB INTELLIGENCE")
+        addText("Пошуковий агент для відкритих вебджерел. Працює через Firecrawl API; ключ зберігається локально у зашифрованому вигляді Android Keystore.", 13f, gold)
+        val keyField = field("Firecrawl API key (fc-…)", true).apply {
+            setSingleLine(true)
+            setText(FirecrawlKeyStore(this@MainActivity).get())
+        }
+        action("ЗБЕРЕГТИ API KEY ЗАШИФРОВАНО") {
+            val key = keyField.text.toString().trim()
+            if (key.isBlank()) {
+                FirecrawlKeyStore(this).clear()
+                Toast.makeText(this, "Ключ очищено", Toast.LENGTH_SHORT).show()
+            } else if (key.length < 12 || key.any { it.isWhitespace() }) {
+                Toast.makeText(this, "Перевір формат ключа Firecrawl", Toast.LENGTH_LONG).show()
+            } else {
+                FirecrawlKeyStore(this).save(key)
+                Toast.makeText(this, "Ключ зашифровано та збережено на пристрої", Toast.LENGTH_SHORT).show()
+            }
+        }
+        val mode = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Web Search • знайти сторінки", "Scrape • прочитати URL", "AI Agent • зібрати дані за завданням"))
+        }
+        content.addView(mode, LinearLayout.LayoutParams(-1, dp(52)))
+        val query = field("Запит або URL сторінки…")
+        val limit = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("10 результатів", "20 результатів", "50 результатів"))
+        }
+        content.addView(limit, LinearLayout.LayoutParams(-1, dp(48)))
+        val output = TextView(this).apply {
+            text = "Результати Firecrawl з'являться тут."
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel)
+        }
+        content.addView(output, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        action("🔥 ЗАПУСТИТИ FIRECRAWL") {
+            val input = query.text.toString().trim()
+            if (input.isBlank()) {
+                Toast.makeText(this, "Введіть запит або URL", Toast.LENGTH_SHORT).show()
+                return@action
+            }
+            val apiKey = FirecrawlKeyStore(this).get()
+            if (apiKey.isBlank()) {
+                output.text = "Спочатку додайте власний Firecrawl API key. Ключ не вбудований у APK."
+                return@action
+            }
+            val selectedMode = mode.selectedItemPosition
+            val resultLimit = when (limit.selectedItemPosition) { 0 -> 10; 1 -> 20; else -> 50 }
+            if (selectedMode == 1 && !(input.startsWith("https://") || input.startsWith("http://"))) {
+                output.text = "Для Scrape введіть повний URL, що починається з https:// або http://"
+                return@action
+            }
+            output.text = "Firecrawl виконує запит…"
+            Thread {
+                val result = try {
+                    val client = ua.primeai.app.osint.FirecrawlOsintHelper(apiKey)
+                    when (selectedMode) {
+                        0 -> client.search(input, resultLimit)
+                        1 -> client.scrape(input)
+                        else -> client.agent(input)
+                    }
+                } catch (e: Exception) {
+                    ua.primeai.app.osint.FirecrawlReport(emptyList(), "Помилка Firecrawl: ${e.message ?: "невідома помилка"}")
+                }
+                runOnUiThread {
+                    val text = buildString {
+                        append(result.message)
+                        result.results.forEachIndexed { index, hit ->
+                            append("\n\n${index + 1}. ${hit.title.ifBlank { hit.url }}")
+                            if (hit.url.isNotBlank()) append("\n${hit.url}")
+                            if (hit.description.isNotBlank()) append("\n${hit.description}")
+                            if (hit.markdown.isNotBlank()) append("\n\n${hit.markdown.take(5000)}")
+                        }
+                        append("\n\nПеревіряйте першоджерела: збіг у вебі не підтверджує особу чи достовірність твердження.")
+                    }
+                    output.text = text.take(28000)
+                }
+            }.start()
+        }
+        addText("Поради: Search шукає публічні сторінки; Scrape читає конкретну доступну сторінку; AI Agent виконує багатокрокове завдання в межах публічного вебу. Повага до robots.txt, умов сайтів, авторських прав і лімітів обов'язкова. Не використовуйте для обходу входу, paywall або приватних профілів.", 12f, 0xffc9c1ad.toInt())
     }
 
     private fun showSettings() {
