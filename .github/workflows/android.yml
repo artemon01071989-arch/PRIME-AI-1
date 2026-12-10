@@ -45,6 +45,22 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
+      - name: Package complete source archive
+        shell: bash
+        run: |
+          zip -r PRIME-AI-full-source.zip . \
+            -x '.git/*' '*/build/*' '**/.gradle/*' '.gradle/*' \
+               'local.properties' '**/local.properties' '**/.idea/*' \
+               '**/secrets*' '**/*.jks' '**/*.keystore'
+
+      - name: Upload complete source
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRIME-AI-full-source
+          path: PRIME-AI-full-source.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
