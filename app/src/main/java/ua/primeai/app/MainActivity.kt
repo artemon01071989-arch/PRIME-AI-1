@@ -2345,10 +2345,34 @@ action("🌐 ПОШУК ТОЧНИХ ПУБЛІЧНИХ ЗГАДОК ЗА НОМ
                     results.removeAllViews()
                     if (report.results.isEmpty()) results.addView(TextView(this@MainActivity).apply { text = "Результатів немає. " + report.diagnostics.joinToString(" • "); setTextColor(Color.WHITE) })
                     report.results.forEachIndexed { index, item ->
-                        val card = TextView(this@MainActivity).apply {
-                            text = "\${index + 1}. \${item.title}\\n\${item.snippet}\\n\${item.source} • \${item.url}"
-                            textSize = 13f; setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10)); setBackgroundColor(panel)
-                            setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) } }
+                        val link = runCatching { Uri.parse(item.url) }.getOrNull()
+                        val host = link?.host?.removePrefix("www.").orEmpty()
+                        val card = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(12), dp(10), dp(12), dp(10))
+                            setBackgroundColor(panel)
+                        }
+                        card.addView(TextView(this@MainActivity).apply {
+                            text = "${index + 1}. ${item.title.ifBlank { "Результат пошуку" }}"
+                            textSize = 14f; setTextColor(gold)
+                        })
+                        if (item.snippet.isNotBlank()) card.addView(TextView(this@MainActivity).apply {
+                            text = item.snippet
+                            textSize = 13f; setTextColor(Color.WHITE)
+                            setPadding(0, dp(5), 0, dp(5))
+                        })
+                        card.addView(TextView(this@MainActivity).apply {
+                            text = "${item.source} • ${host.ifBlank { "посилання недоступне" }}"
+                            textSize = 11f; setTextColor(0xffc9c1ad.toInt())
+                        })
+                        if (link != null && (link.scheme == "https" || link.scheme == "http") && host.isNotBlank()) {
+                            card.addView(Button(this@MainActivity).apply {
+                                text = "ВІДКРИТИ САЙТ"; isAllCaps = false; setTextColor(gold)
+                                setOnClickListener {
+                                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, link)) }
+                                        .onFailure { Toast.makeText(this@MainActivity, "Не вдалося відкрити сайт", Toast.LENGTH_SHORT).show() }
+                                }
+                            }, LinearLayout.LayoutParams(-1, dp(44)))
                         }
                         results.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
                     }
