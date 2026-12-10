@@ -3,7 +3,7 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main, feature/firecrawl-osint, feature/osint-search-expansion ]
+    branches: [ main, feature/firecrawl-osint, feature/osint-search-expansion, feature/prime-agent-hub-professional-osint ]
   workflow_dispatch:
 
 permissions:
