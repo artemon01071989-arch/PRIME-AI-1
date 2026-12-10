@@ -132,6 +132,7 @@ class TelegramRecoveryActivity : Activity() {
                 } catch (_: Exception) { }
                 scanFolder(uri)
             }
+            REQ_SAVE -> writeArchive(uri)
         }
     }
 
