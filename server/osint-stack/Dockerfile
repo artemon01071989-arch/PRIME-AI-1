@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /srv/osint
@@ -8,19 +8,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir uv
 
-# Install upstream tools from their maintained public repositories.
+# Install theHarvester using its current supported uv/pyproject workflow.
+# SpiderFoot and recon-ng remain optional and are reported as unavailable
+# until their Python 3.14 compatibility is verified independently.
 RUN git clone --depth 1 https://github.com/laramies/theHarvester.git /opt/theHarvester \
-    && pip install --no-cache-dir -r /opt/theHarvester/requirements/base.txt \
-    && git clone --depth 1 https://github.com/smicallef/spiderfoot.git /opt/spiderfoot \
-    && pip install --no-cache-dir -r /opt/spiderfoot/requirements.txt \
-    && git clone --depth 1 https://github.com/lanmaster53/recon-ng.git /opt/recon-ng \
-    && pip install --no-cache-dir -r /opt/recon-ng/REQUIREMENTS \
-    && printf '#!/bin/sh\ncd /opt/theHarvester\nexec python theHarvester.py "$@"\n' > /usr/local/bin/theHarvester \
-    && printf '#!/bin/sh\nexec python /opt/spiderfoot/sf.py "$@"\n' > /usr/local/bin/sf.py \
-    && printf '#!/bin/sh\nexec python /opt/recon-ng/recon-ng "$@"\n' > /usr/local/bin/recon-ng \
-    && chmod 755 /usr/local/bin/theHarvester /usr/local/bin/sf.py /usr/local/bin/recon-ng
+    && cd /opt/theHarvester \
+    && uv sync --no-dev \
+    && printf '#!/bin/sh\nexec uv run --project /opt/theHarvester theHarvester "$@"\n' > /usr/local/bin/theHarvester \
+    && chmod 755 /usr/local/bin/theHarvester
 
 COPY app.py .
 RUN useradd --create-home --uid 10001 osint
