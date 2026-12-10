@@ -2878,6 +2878,35 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
                 append("Справи зберігаються на цьому пристрої в зашифрованому вигляді.")
             }
         }
+        action("ВІДКРИТИ ОСТАННЮ ЗБЕРЕЖЕНУ СПРАВУ") {
+            val item = OsintCaseStore(this).list().lastOrNull()
+            val results = item?.optJSONArray("results")
+            output.text = if (item == null) "Збережених справ поки немає." else buildString {
+                append("СПРАВА: ").append(item.optString("query")).append("\\n")
+                append("ЗБЕРЕЖЕНО: ").append(item.optLong("savedAt")).append("\\n\\n")
+                if (results != null) for (index in 0 until results.length()) {
+                    val hit = results.optJSONObject(index) ?: continue
+                    append(index + 1).append(". ").append(hit.optString("title")).append("\\n")
+                    append(hit.optString("url")).append("\\n")
+                    append(hit.optString("snippet")).append("\\n")
+                    append("Джерело: ").append(hit.optString("source")).append(" • НЕ ПЕРЕВІРЕНО\\n\\n")
+                }
+                append("Автоматичні результати є зачіпками, а не підтвердженням особи чи факту.")
+            }
+        }
+        action("ПОДІЛИТИСЯ / ЕКСПОРТУВАТИ ЗВІТ") {
+            val reportText = output.text?.toString().orEmpty()
+            if (reportText.isBlank()) {
+                Toast.makeText(this, "Немає звіту для експорту", Toast.LENGTH_SHORT).show()
+            } else {
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "PRIME AI • OSINT report")
+                    putExtra(Intent.EXTRA_TEXT, reportText)
+                }
+                startActivity(Intent.createChooser(send, "Експортувати OSINT-звіт"))
+            }
+        }
         action("ПОЧАТИ ПРОФЕСІЙНИЙ ПОШУК") {
             val raw = query.text.toString().trim()
             if (raw.length < 2) {
