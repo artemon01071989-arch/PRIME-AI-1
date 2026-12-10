@@ -190,6 +190,9 @@ class MainActivity : Activity() {
         menuRow("♻  Telegram Recovery", "Архів, експорт і пошук доступних копій Telegram") {
             startActivity(Intent(this, TelegramRecoveryActivity::class.java))
         }
+        menuRow("🔑  PRIME TOKEN STUDIO", "Створення власних ключів і керування API-токенами соцмереж") {
+            startActivity(Intent(this, TokenStudioActivity::class.java))
+        }
         menuRow("🧰  Інструменти", "Кіберлабораторія, інженерія та аналіз") {
             android.app.AlertDialog.Builder(this).setTitle("Інструменти")
                 .setItems(arrayOf("Cyber Lab", "Digital Engineering Lab", "Аналіз даних", "Навчання")) { _, which ->
