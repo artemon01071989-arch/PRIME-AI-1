@@ -22,6 +22,7 @@ android {
     }
 }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jsoup:jsoup:1.18.3")
     implementation("com.googlecode.libphonenumber:libphonenumber:9.0.45")

@@ -1,6 +1,8 @@
 name: Android build and emulator tests
 on:
   push:
+    branches: [ main, feature/osint-search-expansion ]
+  pull_request:
     branches: [ main ]
   workflow_dispatch:
 
