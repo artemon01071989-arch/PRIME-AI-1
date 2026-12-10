@@ -2847,6 +2847,7 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
             setBackgroundColor(panel)
         }
         content.addView(status)
+        var latestReport: ua.primeai.app.osint.OsintSearchReport? = null
         val output = TextView(this).apply {
             text = "Звіт з'явиться тут. Зберігайте посилання на першоджерела та перевіряйте важливі твердження незалежно."
             textSize = 13f
@@ -2856,6 +2857,27 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
             setBackgroundColor(panel)
         }
         content.addView(output, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        action("ЗБЕРЕГТИ ЗВІТ У ЗАШИФРОВАНУ СПРАВУ") {
+            val report = latestReport
+            if (report == null) {
+                Toast.makeText(this, "Спочатку виконайте пошук", Toast.LENGTH_SHORT).show()
+            } else {
+                val id = OsintCaseStore(this).save(report)
+                Toast.makeText(this, "Збережено локально • ${id.take(8)}", Toast.LENGTH_LONG).show()
+            }
+        }
+        action("МОЇ ЗБЕРЕЖЕНІ OSINT-СПРАВИ") {
+            val cases = OsintCaseStore(this).list()
+            output.text = if (cases.isEmpty()) "Збережених справ поки немає." else buildString {
+                append("ЗАШИФРОВАНІ ЛОКАЛЬНІ СПРАВИ: ${cases.size}\\n\\n")
+                cases.forEachIndexed { index, item ->
+                    append(index + 1).append(". ").append(item.optString("query")).append("\\n")
+                    append("ID: ").append(item.optString("id")).append("\\n")
+                    append("Посилань: ").append(item.optJSONArray("results")?.length() ?: 0).append("\\n\\n")
+                }
+                append("Справи зберігаються на цьому пристрої в зашифрованому вигляді.")
+            }
+        }
         action("ПОЧАТИ ПРОФЕСІЙНИЙ ПОШУК") {
             val raw = query.text.toString().trim()
             if (raw.length < 2) {
@@ -2903,6 +2925,7 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
                         }
                     }
                 }
+                val assessment = ua.primeai.app.osint.OsintEvidenceAnalyzer.assess(report.results)
                 val rendered = buildString {
                     append("ЗАПИТ: ").append(searchQuery).append("\n")
                     append("ЧАС: ").append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(report.searchedAtEpochMs)))
@@ -2918,6 +2941,7 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
                     append("\n\nОЦІНКА: результати автоматичного пошуку не підтверджують особу, власника номера чи правдивість твердження. Перевірте першоджерела та шукайте незалежне підтвердження.")
                 }
                 runOnUiThread {
+                    latestReport = report
                     status.text = "Пошук завершено • ${report.results.size} результатів"
                     output.text = rendered.take(28000)
                 }
