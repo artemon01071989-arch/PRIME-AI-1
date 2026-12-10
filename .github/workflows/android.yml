@@ -54,7 +54,7 @@ jobs:
           zip -r PRIME-AI-full-source.zip . \
             -x '.git/*' '*/build/*' '**/.gradle/*' '.gradle/*' \
                'local.properties' '**/local.properties' '**/.idea/*' \
-               '**/secrets*' '**/*.jks' '**/*.keystore'
+               '**/secrets*' '**/*.jks' '**/*.keystore' '.env' '**/.env' '**/.env.local' '**/.env.production' '**/api-keys.yaml'
 
       - name: Upload complete source
         uses: actions/upload-artifact@v4
