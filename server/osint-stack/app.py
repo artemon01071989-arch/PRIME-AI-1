@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 app = FastAPI(title="PRIME AI OSINT Gateway", version="0.1.0")
 API_KEY = os.environ.get("PRIME_OSINT_API_KEY", "")
-MAX_SECONDS = max(30, min(int(os.environ.get("PRIME_OSINT_MAX_SECONDS", "240")), 600))
+MAX_SECONDS = max(30, min(int(os.environ.get("PRIME_OSINT_MAX_SECONDS", "90")), 90))
 POOL = ThreadPoolExecutor(max_workers=2)
 LOCK = threading.Lock()
 SCANS: dict[str, dict[str, Any]] = {}
