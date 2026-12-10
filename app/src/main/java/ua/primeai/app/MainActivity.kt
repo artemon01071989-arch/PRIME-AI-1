@@ -830,20 +830,42 @@ class MainActivity : Activity() {
     }
 
     private fun renderOsintResults(items: List<ua.primeai.app.osint.OsintResult>, diagnostics: List<String> = emptyList()) {
-        if (items.isEmpty()) addText("Результатів не знайдено.", 14f, Color.LTGRAY)
+        if (items.isEmpty()) addText("Публічних результатів не знайдено. Спробуйте інше написання або перевірте пізніше.", 14f, Color.LTGRAY)
         items.forEachIndexed { index, item ->
+            val safeUri = runCatching { Uri.parse(item.url) }.getOrNull()
+            val scheme = safeUri?.scheme?.lowercase().orEmpty()
+            val host = safeUri?.host?.removePrefix("www.").orEmpty()
+            val validLink = host.isNotBlank() && (scheme == "https" || scheme == "http")
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(10), dp(9), dp(10), dp(9))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
                 setBackgroundColor(panel)
             }
-            card.addView(TextView(this).apply { text = "${index + 1}. ${item.title}"; setTextColor(gold); textSize = 15f })
-            card.addView(TextView(this).apply { text = item.snippet.ifBlank { "Опис відсутній" }; setTextColor(Color.WHITE); textSize = 13f })
-            card.addView(TextView(this).apply { text = "${item.source} • НЕПЕРЕВІРЕНО\n${item.url}"; setTextColor(0xff9db9e8.toInt()); textSize = 11f })
-            card.setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) } }
+            card.addView(TextView(this).apply {
+                text = "${index + 1}. ${item.title.ifBlank { "Публічна згадка" }}"
+                setTextColor(gold); textSize = 15f
+            })
+            if (item.snippet.isNotBlank()) card.addView(TextView(this).apply {
+                text = item.snippet; setTextColor(Color.WHITE); textSize = 13f
+                setPadding(0, dp(5), 0, dp(5))
+            })
+            card.addView(TextView(this).apply {
+                text = "Джерело: ${item.source.ifBlank { "Веб" }} • ${host.ifBlank { "адреса недоступна" }}\nСтатус: не перевірено"
+                setTextColor(0xffc9c1ad.toInt()); textSize = 11f
+            })
+            if (validLink) {
+                val open = Button(this).apply {
+                    text = "ВІДКРИТИ САЙТ"; isAllCaps = false; setTextColor(gold)
+                    setOnClickListener {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, safeUri)) }
+                            .onFailure { Toast.makeText(this@MainActivity, "Не вдалося відкрити посилання", Toast.LENGTH_SHORT).show() }
+                    }
+                }
+                card.addView(open, LinearLayout.LayoutParams(-1, dp(44)))
+            }
             content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         }
-        if (diagnostics.isNotEmpty()) addText("Діагностика: " + diagnostics.joinToString(" • "), 11f, 0xffc9c1ad.toInt())
+        if (diagnostics.isNotEmpty()) addText("Стан джерел: " + diagnostics.distinct().take(8).joinToString(" • "), 11f, 0xffc9c1ad.toInt())
     }
 
     private fun showOpenDataSearch() {
@@ -931,22 +953,39 @@ class MainActivity : Activity() {
 
     private fun showEmailOsint() {
         base("OSINT • EMAIL")
-        addText("Перевірка синтаксису та публічних DNS MX-записів домену. Це не перевіряє власника чи існування конкретної скриньки.", 13f, gold)
+        addText("Перевірка формату, публічних MX-записів домену та точних відкритих згадок email. Не перевіряє власника скриньки й не входить до акаунтів.", 13f, gold)
         val email = field("name@example.com")
-        val output = TextView(this).apply { setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10)); setBackgroundColor(panel) }
+        val output = TextView(this).apply {
+            setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel); setTextIsSelectable(true)
+        }
         content.addView(output)
-        action("ПЕРЕВІРИТИ EMAIL") {
+        action("ПЕРЕВІРИТИ EMAIL І ДОМЕН") {
             val value = email.text.toString().trim()
-            output.text = "Перевіряю…"
+            if (value.isBlank()) { output.text = "Введіть email."; return@action }
+            output.text = "Перевіряю формат і DNS…"
             Thread {
                 val result = ua.primeai.app.osint.EmailOsintHelper().analyze(value)
                 runOnUiThread {
                     output.text = buildString {
+                        append("EMAIL: ${result.input}\n")
                         append("Формат: ${if (result.syntaxValid) "коректний" else "некоректний"}\n")
                         append("Домен: ${result.domain ?: "—"}\n")
-                        append("MX: ${result.mxHosts.joinToString().ifBlank { "не знайдено" }}\n\n")
+                        append("MX-сервери: ${result.mxHosts.joinToString().ifBlank { "не знайдено" }}\n\n")
                         append(result.notes.joinToString("\n"))
                     }
+                }
+            }.start()
+        }
+        action("ЗНАЙТИ ТОЧНІ ПУБЛІЧНІ ЗГАДКИ EMAIL") {
+            val value = email.text.toString().trim()
+            if (value.isBlank()) { output.text = "Введіть email."; return@action }
+            output.text = "Шукаю точні згадки у відкритому вебі…"
+            Thread {
+                val report = ua.primeai.app.osint.PublicContactSearchHelper().searchEmail(value, 25)
+                runOnUiThread {
+                    output.text = "Публічних посилань: ${report.results.size}. Збіг не підтверджує власника адреси."
+                    renderOsintResults(report.results, report.diagnostics)
                 }
             }.start()
         }
@@ -1701,7 +1740,7 @@ class MainActivity : Activity() {
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Phone OSINT",result.text))
             Toast.makeText(this,"Результат скопійовано",Toast.LENGTH_SHORT).show()
         }
-action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
+action("🌐 ПОШУК ТОЧНИХ ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
             val raw = input.text.toString().trim()
             if (raw.isBlank()) { result.text = "Введіть номер."; return@action }
             val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
@@ -1709,16 +1748,12 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
             if (parsed == null || !util.isPossibleNumber(parsed)) { result.text = "Спочатку введіть номер у коректному форматі."; return@action }
             val e164 = util.format(parsed, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
             val digits = e164.filter(Char::isDigit)
-            val q = "\"$e164\" OR \"$digits\""
-            result.text = "Шукаю лише публічні згадки номера $e164…"
+            result.text = "Шукаю точні публічні згадки номера $e164…"
             Thread {
-                val web = runCatching { ua.primeai.app.osint.OpenWebSearchHelper().search(q, 20) }.getOrNull()
-                val api = runCatching { ua.primeai.app.osint.OpenDataOsintHelper().searchPublicMentions(q, 20) }.getOrNull()
-                val merged = (web?.results.orEmpty() + api?.results.orEmpty())
-                    .distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(30)
+                val report = ua.primeai.app.osint.PublicContactSearchHelper().searchPhone(e164, digits, 25)
                 runOnUiThread {
-                    result.text = "Публічний пошук для $e164 завершено. Знайдено посилань: ${merged.size}. Це не встановлює власника номера."
-                    renderOsintResults(merged, web?.diagnostics.orEmpty() + api?.diagnostics.orEmpty())
+                    result.text = "Пошук завершено. Відкритих посилань: ${report.results.size}. Вебзбіги не встановлюють власника, місто проживання чи адресу."
+                    renderOsintResults(report.results, report.diagnostics)
                 }
             }.start()
         }
