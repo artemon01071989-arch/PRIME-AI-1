@@ -32,6 +32,18 @@ Recommended next backend stages:
 4. Add cross-source corroboration, confidence rationale, timeline and relationship graph.
 5. Add exportable report with query history, collection timestamp, citations and limitations.
 
+
+## Specialized modules now wired into Professional OSINT
+- Name / organization: query variations and public profile/code-hosting mentions.
+- Username: validates the public username format and searches public web mentions.
+- Phone: offline E.164 normalization and numbering-plan checks with libphonenumber; does not identify subscribers.
+- Email: syntax plus public DNS MX lookup; does not test mailbox existence or attempt login.
+- Domain: public RDAP, DNS A/AAAA/MX/NS/TXT and Wayback index lookups.
+- General/public organization: GDELT, Wikidata and public GitHub repository search, merged with web-search results.
+- Firecrawl: optional enrichment when the user has supplied their own encrypted API key.
+- Evidence summary: counts distinct domains and search engines without claiming identity verification.
+- Case workflow: explicit user-triggered AES-GCM encrypted local save, list/reopen last case and share/export report text.
+
 ## Privacy, legality and evidence handling
 - Search public information or information the user owns / is authorized to access.
 - Never attempt password guessing, OTP interception, account takeover, private-profile extraction, hidden subscriber lookup or leaked-data access.
