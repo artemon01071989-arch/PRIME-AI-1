@@ -181,6 +181,8 @@ class MainActivity : Activity() {
         })
         menuRow("💬  Чат", "AI-помічник") { showHome() }
         menuRow("🔎  OSINT", "Пошук у відкритих і власних джерелах") { showOsint() }
+        menuRow("🧠  AGENT HUB", "Усі агенти PRIME AI та їхні можливості") { showAgentHub() }
+        menuRow("🧭  PROFESSIONAL OSINT", "Багатоджерельне дослідження відкритої інформації") { showProfessionalOsint() }
         menuRow("🔥  FIRECRAWL • WEB AGENT", "Пошук, читання сторінок і збір відкритих даних") { showFirecrawl() }
         menuRow("🧰  X-OSINT", "IP, DNS, email, VIN і CVE") { showXOsintSuite() }
         menuRow("🕵  Sherlock • Username", "Пошук відкритих профілів на сотнях сайтів") { showSherlock() }
@@ -2762,4 +2764,165 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
         addText("Локальна модель ще не встановлена. Без інтернету чат AI поки не працює.",13f)
         addText("Версія PRIME AI 0.4.0 • Українська мова")
     }
+
+    private fun showAgentHub() {
+        base("AGENT HUB • УСІ АГЕНТИ PRIME AI")
+        addText("Єдиний каталог агентів. Позначення статусу показує, що реально доступно зараз, а що потребує окремого сервера, провайдера або дозволеного підключення.", 13f, gold)
+        PrimeAgentCatalog.all.forEach { agent ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(panel)
+                    setStroke(dp(1), 0xff6d572d.toInt())
+                    cornerRadius = dp(12).toFloat()
+                }
+            }
+            card.addView(TextView(this).apply {
+                text = agent.title
+                textSize = 16f
+                setTextColor(gold)
+            })
+            card.addView(TextView(this).apply {
+                text = agent.description + "\n\nМожливості: " + agent.capability + "\nСтатус: " + agent.availability
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                setPadding(0, dp(5), 0, dp(5))
+            })
+            val open = Button(this).apply {
+                text = when (agent.id) {
+                    "osint_pro" -> "ВІДКРИТИ PROFESSIONAL OSINT"
+                    "web_research" -> "ВІДКРИТИ FIRECRAWL"
+                    "sherlock" -> "ВІДКРИТИ SHERLOCK"
+                    "maigret" -> "ВІДКРИТИ MAIGRET"
+                    "telegram" -> "ВІДКРИТИ TELEGRAM OSINT"
+                    "photo", "image_studio" -> "ВІДКРИТИ ФОТО ТА ГЕНЕРАЦІЮ"
+                    "cyber_lab", "digital_engineering" -> "ВІДКРИТИ DIGITAL / CYBER LAB"
+                    "data_analyst" -> "ВІДКРИТИ АНАЛІЗ"
+                    "document_writer", "code_engineer", "orchestrator", "automation", "phone_email" -> "ВІДКРИТИ ЧАТ / OSINT"
+                    else -> "ВІДКРИТИ"
+                }
+                setTextColor(gold)
+                setOnClickListener {
+                    when (agent.id) {
+                        "osint_pro" -> showProfessionalOsint()
+                        "web_research" -> showFirecrawl()
+                        "sherlock" -> showSherlock()
+                        "maigret" -> showMaigret()
+                        "telegram" -> showTelegramOsint()
+                        "photo", "image_studio" -> showImages()
+                        "cyber_lab" -> showCyberLab()
+                        "digital_engineering" -> showDigitalEngineeringLab()
+                        "data_analyst" -> showAnalysis()
+                        "phone_email" -> showOsint()
+                        else -> showHome()
+                    }
+                }
+            }
+            card.addView(open)
+            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+    }
+
+    private fun showProfessionalOsint() {
+        base("PROFESSIONAL OSINT • ДОСЛІДЖЕННЯ")
+        addText("Пошук виконується лише у відкритих вебджерелах. Введіть запит або ідентифікатор, а не пароль чи код доступу. Результати є зачіпками, а не підтвердженням особи.", 13f, gold)
+        val category = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Загальний пошук", "Ім'я / назва", "Телефон", "Email", "Username", "Домен / сайт", "Публічна організація"))
+        }
+        content.addView(category, LinearLayout.LayoutParams(-1, dp(50)))
+        val query = field("Введіть запит для відкритого пошуку…")
+        val useFirecrawl = CheckBox(this).apply {
+            text = "Додати Firecrawl Search (потрібен власний API key)"
+            setTextColor(Color.WHITE)
+            isChecked = false
+        }
+        content.addView(useFirecrawl)
+        val status = TextView(this).apply {
+            text = "Очікує запиту."
+            textSize = 13f
+            setTextColor(gold)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setBackgroundColor(panel)
+        }
+        content.addView(status)
+        val output = TextView(this).apply {
+            text = "Звіт з'явиться тут. Зберігайте посилання на першоджерела та перевіряйте важливі твердження незалежно."
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setTextIsSelectable(true)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel)
+        }
+        content.addView(output, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        action("ПОЧАТИ ПРОФЕСІЙНИЙ ПОШУК") {
+            val raw = query.text.toString().trim()
+            if (raw.length < 2) {
+                Toast.makeText(this, "Введіть щонайменше 2 символи", Toast.LENGTH_SHORT).show()
+                return@action
+            }
+            val type = category.selectedItem.toString()
+            val searchQuery = when (type) {
+                "Телефон" -> "\"$raw\" OR $raw"
+                "Email" -> "\"$raw\""
+                "Username" -> "\"$raw\" profile"
+                "Домен / сайт" -> "site:$raw OR \"$raw\""
+                "Ім'я / назва" -> "\"$raw\""
+                "Публічна організація" -> "\"$raw\""
+                else -> raw
+            }
+            status.text = "Пошук у DuckDuckGo, Bing та Yahoo…"
+            output.text = "Збираю результати та діагностику джерел…"
+            Thread {
+                val report = try {
+                    ua.primeai.app.osint.OpenWebSearchHelper().search(searchQuery, 30)
+                } catch (e: Exception) {
+                    ua.primeai.app.osint.OsintSearchReport(searchQuery, emptyList(), listOf("Помилка: ${e.message.orEmpty()}"))
+                }
+                var firecrawlText = ""
+                if (useFirecrawl.isChecked) {
+                    val key = FirecrawlKeyStore(this).get()
+                    if (key.isBlank()) {
+                        firecrawlText = "\n\nFIRECRAWL: ключ не налаштовано — пропущено."
+                    } else {
+                        try {
+                            val fc = ua.primeai.app.osint.FirecrawlOsintHelper(key).search(searchQuery, 20)
+                            firecrawlText = buildString {
+                                append("\n\n=== FIRECRAWL ===\n")
+                                append(fc.message)
+                                fc.results.forEachIndexed { index, hit ->
+                                    append("\n\nF${index + 1}. ${hit.title.ifBlank { hit.url }}")
+                                    if (hit.url.isNotBlank()) append("\n${hit.url}")
+                                    if (hit.description.isNotBlank()) append("\n${hit.description}")
+                                }
+                            }
+                        } catch (e: Exception) {
+                            firecrawlText = "\n\nFIRECRAWL: помилка — ${e.message.orEmpty()}"
+                        }
+                    }
+                }
+                val rendered = buildString {
+                    append("ЗАПИТ: ").append(searchQuery).append("\n")
+                    append("ЧАС: ").append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(report.searchedAtEpochMs)))
+                    append("\nЗНАЙДЕНО: ").append(report.results.size).append("\n\n")
+                    report.results.forEachIndexed { index, hit ->
+                        append(index + 1).append(". ").append(hit.title).append("\n")
+                        append(hit.url).append("\n")
+                        if (hit.snippet.isNotBlank()) append(hit.snippet).append("\n")
+                        append("Джерело пошуку: ").append(hit.source).append(" • Статус: НЕ ПЕРЕВІРЕНО\n\n")
+                    }
+                    append("ДІАГНОСТИКА:\n").append(report.diagnostics.joinToString("\n"))
+                    append(firecrawlText)
+                    append("\n\nОЦІНКА: результати автоматичного пошуку не підтверджують особу, власника номера чи правдивість твердження. Перевірте першоджерела та шукайте незалежне підтвердження.")
+                }
+                runOnUiThread {
+                    status.text = "Пошук завершено • ${report.results.size} результатів"
+                    output.text = rendered.take(28000)
+                }
+            }.start()
+        }
+        addText("Професійний протокол: зафіксуйте запит і час збору; перевірте першоджерела; зіставте незалежні джерела; відокремлюйте підтверджені факти від припущень; зазначайте суперечності. Не шукайте закриті профілі, приватні чати, приховані абонентські дані чи витоки.", 12f, 0xffc9c1ad.toInt())
+    }
+
 }
