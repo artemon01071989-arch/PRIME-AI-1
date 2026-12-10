@@ -2869,11 +2869,11 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
         action("МОЇ ЗБЕРЕЖЕНІ OSINT-СПРАВИ") {
             val cases = OsintCaseStore(this).list()
             output.text = if (cases.isEmpty()) "Збережених справ поки немає." else buildString {
-                append("ЗАШИФРОВАНІ ЛОКАЛЬНІ СПРАВИ: ${cases.size}\\n\\n")
+                append("ЗАШИФРОВАНІ ЛОКАЛЬНІ СПРАВИ: ${cases.size}\n\n")
                 cases.forEachIndexed { index, item ->
-                    append(index + 1).append(". ").append(item.optString("query")).append("\\n")
-                    append("ID: ").append(item.optString("id")).append("\\n")
-                    append("Посилань: ").append(item.optJSONArray("results")?.length() ?: 0).append("\\n\\n")
+                    append(index + 1).append(". ").append(item.optString("query")).append("\n")
+                    append("ID: ").append(item.optString("id")).append("\n")
+                    append("Посилань: ").append(item.optJSONArray("results")?.length() ?: 0).append("\n\n")
                 }
                 append("Справи зберігаються на цьому пристрої в зашифрованому вигляді.")
             }
@@ -2930,6 +2930,10 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
                     append("ЗАПИТ: ").append(searchQuery).append("\n")
                     append("ЧАС: ").append(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(report.searchedAtEpochMs)))
                     append("\nЗНАЙДЕНО: ").append(report.results.size).append("\n\n")
+                    append("ОЦІНКА ДЖЕРЕЛ: ").append(assessment.label).append("\n")
+                    append("Унікальних доменів: ").append(assessment.distinctDomains)
+                    append(" • Пошукових систем: ").append(assessment.distinctSearchEngines).append("\n")
+                    append(assessment.limitations).append("\n\n")
                     report.results.forEachIndexed { index, hit ->
                         append(index + 1).append(". ").append(hit.title).append("\n")
                         append(hit.url).append("\n")
