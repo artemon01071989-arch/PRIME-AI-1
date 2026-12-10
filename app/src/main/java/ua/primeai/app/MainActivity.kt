@@ -686,13 +686,13 @@ class MainActivity : Activity() {
             Toast.makeText(this,"Експорт збережено локально",Toast.LENGTH_LONG).show();showOsint();return
         }
         if (requestCode == 107) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             runLocalPhotoSearch(uri)
             try {
                 val share = ua.primeai.app.osint.PhotoReverseHelper().createShareIntent(this, uri)
-                startActivity(Intent.createChooser(share, "Оберіть сервіс для зворотного пошуку фото"))
-                Toast.makeText(this, "Фото не надсилається, доки ти сам не вибереш сервіс і не підтвердиш надсилання.", Toast.LENGTH_LONG).show()
+                startActivity(Intent.createChooser(share, "Передати фото у встановлений сервіс пошуку"))
             } catch (_: Exception) {
-                Toast.makeText(this, "Не вдалося передати фото у вибраний сервіс", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Не знайдено застосунок для передавання фото. Відкрийте Google Lens або TinEye та завантажте фото вручну.", Toast.LENGTH_LONG).show()
             }
             return
         }
@@ -1056,7 +1056,12 @@ class MainActivity : Activity() {
                     "Схожих зображень у вибраній локальній бібліотеці не знайдено. Пошук виконувався тільки на цьому телефоні."
                 } else {
                     matches.mapIndexed { i, match ->
-                        "${i + 1}. Схожість: ${match.similarityPercent}% • відстань: ${match.hammingDistance}\n${match.uri}"
+                        val fileName = runCatching {
+                            contentResolver.query(match.uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            }
+                        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Фото з локальної бібліотеки"
+                        "${i + 1}. $fileName\nСхожість: ${match.similarityPercent}% • відстань: ${match.hammingDistance}"
                     }.joinToString("\n\n") +
                         "\n\nЦе приблизна візуальна схожість, а не встановлення особи чи походження фото."
                 }
@@ -1071,7 +1076,7 @@ class MainActivity : Activity() {
 
     private fun showPhotoReverse() {
         base("OSINT • PHOTO REVERSE")
-        addText("Зворотний пошук допомагає знайти публічні копії або схожі зображення. Не завантажуй чужі приватні фото без дозволу. PRIME AI не відправляє фото непомітно.", 13f, gold)
+        addText("Зворотний пошук шукає публічні копії зображення. Вибране фото можна порівняти з твоєю локальною бібліотекою або передати у Google Lens / TinEye вручну після підтвердження. Закриті фото та приватні альбоми сторонніх людей недоступні.", 13f, gold)
         action("🔐 ДОДАТИ МОЇ ФОТО ДО ЛОКАЛЬНОЇ БІБЛІОТЕКИ") { openPrivatePhotoLibraryPicker() }
         action("🗑 ОЧИСТИТИ ЛОКАЛЬНУ БІБЛІОТЕКУ ФОТО") {
             val stored = try { JSONArray(prefs.getString("private_photo_uris", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
