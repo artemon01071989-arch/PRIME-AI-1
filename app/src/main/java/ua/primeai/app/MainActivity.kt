@@ -733,6 +733,7 @@ class MainActivity : Activity() {
         action("🖼 PHOTO REVERSE • ЗВОРОТНИЙ ПОШУК ФОТО") { showPhotoReverse() }
         action("🧩 OPEN DATA API • GDELT / WIKIDATA / RDAP / DNS / GITHUB") { showOpenDataSearch() }
         action("🔥 FIRECRAWL • ПОШУК / SCRAPE / AI AGENT") { showFirecrawl() }
+        action("🧪 OSINT ENGINE HUB • theHarvester / SpiderFoot / recon-ng") { showOsintEngines() }
         action("🧰 X-OSINT • IP / DOMAIN / EMAIL / VIN / CVE") { showXOsintSuite() }
         action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
         action("🧭 MAIGRET • РОЗШИРЕНИЙ ПОШУК USERNAME") { showMaigret() }
@@ -1661,6 +1662,182 @@ class MainActivity : Activity() {
         }
         action("← НАЗАД ДО OSINT") { showOsint() }
         addText("Джерела: DNS Google, RDAP, IPWho.is, NHTSA та NVD. Результати довідкові: IP-геолокація приблизна, а email-перевірка не визначає власника чи факт існування скриньки.", 12f, 0xffc9c1ad.toInt())
+    }
+
+    private fun showOsintEngines() {
+        base("OSINT ENGINE HUB • ПРОФЕСІЙНІ ІНСТРУМЕНТИ")
+        addText("Підключення до окремого Linux OSINT Gateway. Python-інструменти виконуються на твоєму сервері, а PRIME AI керує запуском і показує структуровані результати.", 13f, gold)
+        addText("ВАЖЛИВО: для віддаленого підключення потрібен HTTPS через приватний VPN або захищений reverse proxy. Не відкривай порт Gateway безпосередньо в інтернет.", 12f, 0xffc9c1ad.toInt())
+
+        val savedUrl = prefs.getString("prime_osint_gateway_url", "") ?: ""
+        val server = field("HTTPS адреса Gateway, наприклад https://osint.example.com")
+        server.setSingleLine(true)
+        server.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        server.setText(savedUrl)
+        val token = field("API ключ доступу • зберігається зашифровано")
+        token.setSingleLine(true)
+        token.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        token.transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
+        token.setText(OsintGatewayKeyStore(this).get())
+        val status = TextView(this).apply {
+            text = "Стан: сервер не перевірено"
+            textSize = 13f; setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel); setTextIsSelectable(true)
+        }
+        content.addView(status)
+        action("ЗБЕРЕГТИ ПІДКЛЮЧЕННЯ") {
+            val url = server.text.toString().trim().trimEnd('/')
+            val secret = token.text.toString().trim()
+            if (!url.startsWith("https://") || secret.length < 24) {
+                status.text = "Вкажи HTTPS адресу та довгий API ключ (не менше 24 символів)."
+                return@action
+            }
+            prefs.edit().putString("prime_osint_gateway_url", url).apply()
+            OsintGatewayKeyStore(this).save(secret)
+            status.text = "Адресу та ключ збережено. Ключ зашифровано Android Keystore."
+            Toast.makeText(this, "Підключення збережено", Toast.LENGTH_SHORT).show()
+        }
+        action("ПЕРЕВІРИТИ GATEWAY ТА ВСТАНОВЛЕНІ ІНСТРУМЕНТИ") {
+            val url = server.text.toString().trim().trimEnd('/')
+            val secret = token.text.toString().trim()
+            if (!url.startsWith("https://") || secret.isBlank()) {
+                status.text = "Спочатку введи HTTPS адресу й API ключ."
+                return@action
+            }
+            status.text = "Перевіряю авторизацію та доступність інструментів…"
+            Thread {
+                try {
+                    val data = ua.primeai.app.osint.OsintGatewayClient(url, secret).check()
+                    val health = data.optJSONObject("health") ?: org.json.JSONObject()
+                    val engines = health.optJSONObject("engines") ?: org.json.JSONObject()
+                    val message = buildString {
+                        append("Gateway: ${health.optString("status", "невідомо")}\n")
+                        listOf("theHarvester", "SpiderFoot", "recon-ng").forEach { name ->
+                            val item = engines.optJSONObject(name) ?: org.json.JSONObject()
+                            append("$name: ${if (item.optBoolean("installed")) "встановлено" else "не виявлено"}")
+                            append(" • підтримка: ${item.optString("scope", "—")}\n")
+                        }
+                        append("\nРежим: лише пасивний збір відкритих даних.")
+                    }
+                    runOnUiThread { status.text = message }
+                } catch (e: Exception) {
+                    runOnUiThread { status.text = "Помилка підключення: ${e.message ?: e.javaClass.simpleName}" }
+                }
+            }.start()
+        }
+
+        addText("НОВИЙ ДОЗВОЛЕНИЙ ПОШУК", 16f, gold)
+        val targetType = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Домен / сайт", "Email", "Телефон у форматі +380…", "IP-адреса", "Публічний username"))
+        }
+        content.addView(targetType, LinearLayout.LayoutParams(-1, dp(52)))
+        val target = field("Введи власні дані або дані людини, яка надала згоду")
+        target.setSingleLine(true)
+        content.addView(target)
+        val spider = CheckBox(this).apply { text = "SpiderFoot • email / phone / domain / IP / username"; setTextColor(Color.WHITE); isChecked = true }
+        val harvest = CheckBox(this).apply { text = "theHarvester • домени та публічні контакти домену"; setTextColor(Color.WHITE); isChecked = true }
+        val recon = CheckBox(this).apply { text = "recon-ng • пасивна розвідка домену"; setTextColor(Color.WHITE); isChecked = true }
+        content.addView(spider); content.addView(harvest); content.addView(recon)
+        fun updateEngineAvailability() {
+            val domain = targetType.selectedItemPosition == 0
+            spider.isEnabled = true
+            harvest.isEnabled = domain
+            recon.isEnabled = domain
+            if (!domain) { harvest.isChecked = false; recon.isChecked = false }
+        }
+        targetType.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { updateEngineAvailability() }
+        }
+        updateEngineAvailability()
+        val consent = CheckBox(this).apply {
+            text = "Підтверджую: це мій номер / email / профіль / домен або маю чітку згоду власника на перевірку."
+            setTextColor(gold); buttonTintList = android.content.res.ColorStateList.valueOf(gold)
+        }
+        content.addView(consent)
+        val output = TextView(this).apply {
+            text = "Результати перевірки з'являться тут."
+            setTextColor(Color.WHITE); textSize = 13f
+            setPadding(dp(10), dp(10), dp(10), dp(10)); setBackgroundColor(panel); setTextIsSelectable(true)
+        }
+        content.addView(output)
+        action("▶ ЗАПУСТИТИ ПАСИВНИЙ OSINT") {
+            val url = server.text.toString().trim().trimEnd('/')
+            val secret = token.text.toString().trim()
+            val value = target.text.toString().trim()
+            if (!url.startsWith("https://") || secret.isBlank()) {
+                output.text = "Спочатку налаштуй HTTPS Gateway та API ключ."
+                return@action
+            }
+            if (value.isBlank()) { output.text = "Введи ціль пошуку."; return@action }
+            if (!consent.isChecked) { output.text = "Підтверди власність даних або згоду людини."; return@action }
+            val selected = buildList {
+                if (spider.isChecked) add("SpiderFoot")
+                if (harvest.isChecked) add("theHarvester")
+                if (recon.isChecked) add("recon-ng")
+            }
+            if (selected.isEmpty()) { output.text = "Обери хоча б один інструмент."; return@action }
+            val kind = listOf("domain", "email", "phone", "ip", "username")[targetType.selectedItemPosition]
+            if (kind != "domain" && !spider.isChecked) {
+                output.text = "Для цього типу даних потрібен SpiderFoot."
+                return@action
+            }
+            prefs.edit().putString("prime_osint_gateway_url", url).apply()
+            OsintGatewayKeyStore(this).save(secret)
+            output.text = "Запускаю пасивний пошук…"
+            Thread {
+                try {
+                    val client = ua.primeai.app.osint.OsintGatewayClient(url, secret)
+                    val id = client.start(value, kind, selected)
+                    var scan: ua.primeai.app.osint.GatewayScan? = null
+                    for (attempt in 0 until 120) {
+                        Thread.sleep(3000)
+                        scan = client.getScan(id)
+                        val current = scan
+                        runOnUiThread { output.text = "Сканування: ${current.status}\nЦіль: ${current.target}\nЗібрано знахідок: ${current.findings.size}" }
+                        if (scan.status == "completed" || scan.status == "failed") break
+                    }
+                    val finalScan = scan
+                    runOnUiThread {
+                        if (finalScan == null) { output.text = "Не отримано стан сканування."; return@runOnUiThread }
+                        output.text = buildString {
+                            append("СТАН: ${finalScan.status}\nЦіль: ${finalScan.target}\nЗнахідок: ${finalScan.findings.size}\n\n")
+                            finalScan.engineStatus.forEach { (engine, detail) -> append("$engine: $detail\n\n") }
+                            if (finalScan.findings.isEmpty()) append("Публічних збігів не отримано. Нуль результатів не доводить відсутність даних.")
+                        }
+                        finalScan.findings.forEachIndexed { index, finding ->
+                            val card = LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(10), dp(8), dp(10), dp(8)); setBackgroundColor(panel)
+                            }
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = "${index + 1}. ${finding.title} • ${finding.type}"
+                                setTextColor(gold); textSize = 14f
+                            })
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = finding.value
+                                setTextColor(Color.WHITE); textSize = 13f; setTextIsSelectable(true)
+                            })
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = "Джерело: ${finding.source} • Достовірність: ${finding.confidence}"
+                                setTextColor(0xffc9c1ad.toInt()); textSize = 11f
+                            })
+                            if (finding.url.startsWith("https://") || finding.url.startsWith("http://")) {
+                                card.addView(Button(this@MainActivity).apply {
+                                    text = "ВІДКРИТИ ДЖЕРЕЛО"; isAllCaps = false; setTextColor(gold)
+                                    setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(finding.url))) } }
+                                })
+                            }
+                            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { output.text = "Помилка OSINT Gateway: ${e.message ?: e.javaClass.simpleName}" }
+                }
+            }.start()
+        }
+        addText("Покриття: для email і телефону запускається SpiderFoot; theHarvester та recon-ng наразі працюють лише з доменом. Інструменти не встановлюються всередину APK — їхній Linux runtime запускається на твоєму сервері. Вони не відкривають приватні профілі, не підтверджують власника номера та не витягують приватні фото.", 12f, 0xffc9c1ad.toInt())
     }
 
     private fun showPhoneNumberAnalyzer() {
