@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       PRIME_OSINT_API_KEY: ${PRIME_OSINT_API_KEY:?Set a long random API key in the server environment}
-      PRIME_OSINT_MAX_SECONDS: "240"
+      PRIME_OSINT_MAX_SECONDS: "90"
     ports:
       - "127.0.0.1:8080:8080"
     read_only: true
