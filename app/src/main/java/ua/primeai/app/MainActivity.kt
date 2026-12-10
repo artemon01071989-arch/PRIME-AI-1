@@ -2898,11 +2898,51 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
             status.text = "Пошук у DuckDuckGo, Bing та Yahoo…"
             output.text = "Збираю результати та діагностику джерел…"
             Thread {
-                val report = try {
+                val webReport = try {
                     ua.primeai.app.osint.OpenWebSearchHelper().search(searchQuery, 30)
                 } catch (e: Exception) {
-                    ua.primeai.app.osint.OsintSearchReport(searchQuery, emptyList(), listOf("Помилка: ${e.message.orEmpty()}"))
+                    ua.primeai.app.osint.OsintSearchReport(searchQuery, emptyList(), listOf("Помилка вебпошуку: ${e.message.orEmpty()}"))
                 }
+                val extraResults = ArrayList<ua.primeai.app.osint.OsintResult>()
+                val extraDiagnostics = ArrayList<String>()
+                try {
+                    when (type) {
+                        "Ім'я / назва" -> {
+                            ua.primeai.app.osint.NameSearchHelper().search(raw).forEach { extraResults.addAll(it.results); extraDiagnostics.addAll(it.diagnostics) }
+                        }
+                        "Username" -> {
+                            val r = ua.primeai.app.osint.UsernameOsintHelper().search(raw)
+                            extraResults.addAll(r.results); extraDiagnostics.addAll(r.diagnostics)
+                        }
+                        "Телефон" -> {
+                            val p = ua.primeai.app.osint.PhoneOsintHelper().analyze(raw)
+                            extraDiagnostics.add("PHONE • E.164: ${p.normalizedE164 ?: "не визначено"} • Регіон: ${p.region ?: "невідомий"} • Можливий: ${p.possible} • Валідний за планом: ${p.validByNumberingPlan}")
+                            extraDiagnostics.addAll(p.notes)
+                        }
+                        "Email" -> {
+                            val e = ua.primeai.app.osint.EmailOsintHelper().analyze(raw)
+                            extraDiagnostics.add("EMAIL • Формат: ${if (e.syntaxValid) "коректний" else "некоректний"} • Домен: ${e.domain ?: "не визначено"}")
+                            extraDiagnostics.add("MX: ${if (e.mxHosts.isEmpty()) "не знайдено" else e.mxHosts.joinToString(", ")}")
+                            extraDiagnostics.addAll(e.notes)
+                        }
+                        "Домен / сайт" -> {
+                            val r = ua.primeai.app.osint.OpenDataOsintHelper().lookupDomain(raw)
+                            extraResults.addAll(r.results); extraDiagnostics.addAll(r.diagnostics)
+                        }
+                        "Публічна організація", "Загальний пошук" -> {
+                            val r = ua.primeai.app.osint.OpenDataOsintHelper().searchPublicMentions(searchQuery, 25)
+                            extraResults.addAll(r.results); extraDiagnostics.addAll(r.diagnostics)
+                        }
+                    }
+                } catch (e: Exception) {
+                    extraDiagnostics.add("Спеціалізований модуль: ${e.message.orEmpty()}")
+                }
+                var report = ua.primeai.app.osint.OsintSearchReport(
+                    searchQuery,
+                    (webReport.results + extraResults).distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(50),
+                    (webReport.diagnostics + extraDiagnostics).distinct(),
+                    webReport.searchedAtEpochMs
+                )
                 var firecrawlText = ""
                 if (includeFirecrawl) {
                     val key = FirecrawlKeyStore(this).get()
@@ -2911,15 +2951,18 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
                     } else {
                         try {
                             val fc = ua.primeai.app.osint.FirecrawlOsintHelper(key).search(searchQuery, 20)
-                            firecrawlText = buildString {
-                                append("\n\n=== FIRECRAWL ===\n")
-                                append(fc.message)
-                                fc.results.forEachIndexed { index, hit ->
-                                    append("\n\nF${index + 1}. ${hit.title.ifBlank { hit.url }}")
-                                    if (hit.url.isNotBlank()) append("\n${hit.url}")
-                                    if (hit.description.isNotBlank()) append("\n${hit.description}")
-                                }
+                            val firecrawlHits = fc.results.map { hit ->
+                                ua.primeai.app.osint.OsintResult(
+                                    hit.title.ifBlank { hit.url }, hit.url, hit.description,
+                                    "Firecrawl", "web", ua.primeai.app.osint.OsintResult.Confidence.UNVERIFIED
+                                )
                             }
+                            report = report.copy(
+                                results = (report.results + firecrawlHits)
+                                    .distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(60),
+                                diagnostics = (report.diagnostics + "Firecrawl: ${fc.message}").distinct()
+                            )
+                            firecrawlText = "\n\n=== FIRECRAWL ===\n${fc.message}"
                         } catch (e: Exception) {
                             firecrawlText = "\n\nFIRECRAWL: помилка — ${e.message.orEmpty()}"
                         }
