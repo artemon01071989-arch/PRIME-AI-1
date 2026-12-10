@@ -575,9 +575,14 @@ class MainActivity : Activity() {
                 "УВІМКНЕНО EXPERT MODE. Працюй як досвідчений технічний і дослідницький асистент: спочатку коротко сформулюй задачу; потім дай структурований аналіз, припущення, обмеження, варіанти рішень і практичні кроки. Для коду наводь повні узгоджені приклади, пояснюй залежності та додавай тести/перевірки. Для OSINT відокремлюй факт, твердження джерела й гіпотезу; додавай посилання, час і рівень підтвердження, не встановлюй особу за одним збігом. Якщо даних недостатньо — прямо зазначай невизначеність і став одне найважливіше уточнення. Не вигадуй API, результати, джерела чи виконані дії. Цей режим змінює глибину та структуру відповіді, але не скасовує правила безпеки, приватності чи закон."
             else
                 "EXPERT MODE ВИМКНЕНО. Використовуй звичайну глибину відповіді."
+            val languageStyleInstruction = when (prefs.getString("chat_language_style", "normal")) {
+                "rough" -> "СТИЛЬ СПІЛКУВАННЯ: розмовний, прямий і трохи різкий, без образ на адресу користувача та без приниження людей."
+                "profanity" -> "СТИЛЬ СПІЛКУВАННЯ: користувач увімкнув неформальний стиль із ненормативною лексикою. Використовуй її помірно й лише коли це природно для контексту; не перетворюй кожну фразу на лайку, не спрямовуй образи на захищені групи чи конкретних людей."
+                else -> "СТИЛЬ СПІЛКУВАННЯ: звичайна літературна мова без ненормативної лексики."
+            }
             val requestMessages = JSONArray().put(JSONObject().put(
                 "role", "system"
-            ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. $topicModeInstruction $expertModeInstruction Не вигадуй фактів."))
+            ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. $topicModeInstruction $expertModeInstruction $languageStyleInstruction Не вигадуй фактів."))
             for (i in 0 until messages.length()) requestMessages.put(messages.getJSONObject(i))
             val body = JSONObject()
                 .put("messages", requestMessages)
@@ -2773,6 +2778,30 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
         }
         content.addView(expertMode, LinearLayout.LayoutParams(-1, dp(54)))
         addText("EXPERT MODE підвищує глибину аналізу, якість технічних пояснень, структурованість коду та доказовість OSINT-звітів. Не обходить правила моделей і не відкриває закриті дані.",12f,0xffc9c1ad.toInt())
+        addText("СТИЛЬ СПІЛКУВАННЯ",17f,gold)
+        val styleOptions = listOf("Звичайний", "Грубий розмовний", "Матірний")
+        val savedStyle = prefs.getString("chat_language_style", "normal")
+        val styleGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            styleOptions.forEachIndexed { index, label ->
+                addView(RadioButton(this@MainActivity).apply {
+                    id = View.generateViewId()
+                    text = label
+                    textSize = 15f
+                    setTextColor(Color.WHITE)
+                    tag = listOf("normal", "rough", "profanity")[index]
+                    isChecked = tag == savedStyle
+                })
+            }
+            setOnCheckedChangeListener { group, checkedId ->
+                val selected = group.findViewById<RadioButton>(checkedId)
+                val value = selected?.tag?.toString() ?: "normal"
+                prefs.edit().putString("chat_language_style", value).apply()
+                Toast.makeText(this@MainActivity, "Стиль спілкування збережено", Toast.LENGTH_SHORT).show()
+            }
+        }
+        content.addView(styleGroup, LinearLayout.LayoutParams(-1, -2))
+        addText("Стиль застосовується до нових запитів у чаті. Він не змінює можливості моделі, точність відповідей або правила безпеки.",12f,0xffc9c1ad.toInt())
         addText("API-ключі не вводяться в APK і не зберігаються на телефоні. Їх потрібно додати в Supabase → Edge Functions → Secrets. Доступні адаптери: Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Mistral, xAI, Together, Fireworks, Cerebras, Perplexity, Novita, SambaNova та Anthropic.",12f,0xffc9c1ad.toInt())
         addText("Автоматичний режим послідовно використовує лише тих провайдерів, чиї ключі реально налаштовані. Резервне перемикання спрацьовує при технічній недоступності або лімітах; правила кожної моделі залишаються чинними.",12f,0xffc9c1ad.toInt())
         addText("OFFLINE",17f,gold)
