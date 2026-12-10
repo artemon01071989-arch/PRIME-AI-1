@@ -3135,7 +3135,7 @@ action("🌐 ПОШУК ТОЧНИХ ПУБЛІЧНИХ ЗГАДОК ЗА НОМ
         addText("Пошук виконується лише у відкритих вебджерелах. Введіть запит або ідентифікатор, а не пароль чи код доступу. Результати є зачіпками, а не підтвердженням особи.", 13f, gold)
         val category = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Загальний пошук", "Ім'я / назва", "Телефон", "Email", "Username", "Домен / сайт", "Публічна організація"))
+                listOf("Загальний пошук", "Ім'я / назва", "Телефон", "Email", "Username", "Домен / сайт", "IP-адреса", "Адреса (надана)", "Фото / зображення", "Публічна організація"))
         }
         content.addView(category, LinearLayout.LayoutParams(-1, dp(50)))
         val query = field("Введіть запит для відкритого пошуку…")
@@ -3214,17 +3214,23 @@ action("🌐 ПОШУК ТОЧНИХ ПУБЛІЧНИХ ЗГАДОК ЗА НОМ
             }
         }
         action("ПОЧАТИ ПРОФЕСІЙНИЙ ПОШУК") {
+            val type = category.selectedItem.toString()
+            if (type == "Фото / зображення") {
+                showPhotoReverse()
+                return@action
+            }
             val raw = query.text.toString().trim()
             if (raw.length < 2) {
                 Toast.makeText(this, "Введіть щонайменше 2 символи", Toast.LENGTH_SHORT).show()
                 return@action
             }
-            val type = category.selectedItem.toString()
             val searchQuery = when (type) {
                 "Телефон" -> "\"$raw\" OR $raw"
                 "Email" -> "\"$raw\""
                 "Username" -> "\"$raw\" profile"
                 "Домен / сайт" -> "site:$raw OR \"$raw\""
+                "IP-адреса" -> "\"$raw\" IP address OR ASN OR RDAP"
+                "Адреса (надана)" -> "\"$raw\" (офіційний сайт OR реєстр OR карта)"
                 "Ім'я / назва" -> "\"$raw\""
                 "Публічна організація" -> "\"$raw\""
                 else -> raw
@@ -3263,6 +3269,12 @@ action("🌐 ПОШУК ТОЧНИХ ПУБЛІЧНИХ ЗГАДОК ЗА НОМ
                         "Домен / сайт" -> {
                             val r = ua.primeai.app.osint.OpenDataOsintHelper().lookupDomain(raw)
                             extraResults.addAll(r.results); extraDiagnostics.addAll(r.diagnostics)
+                        }
+                        "IP-адреса" -> {
+                            extraDiagnostics.add("IP OSINT: використовуйте також X-OSINT → IP INTELLIGENCE для RDAP, ASN та приблизної мережевої геолокації. IP-геолокація не визначає точну адресу людини.")
+                        }
+                        "Адреса (надана)" -> {
+                            extraDiagnostics.add("ADDRESS CHECK: перевіряйте лише адресу, яку ви надали або маєте право перевіряти. Збіги з відкритих джерел не підтверджують проживання конкретної людини; приватні адреси не виводяться.")
                         }
                         "Публічна організація", "Загальний пошук" -> {
                             val r = ua.primeai.app.osint.OpenDataOsintHelper().searchPublicMentions(searchQuery, 25)
@@ -3329,7 +3341,7 @@ action("🌐 ПОШУК ТОЧНИХ ПУБЛІЧНИХ ЗГАДОК ЗА НОМ
                 }
             }.start()
         }
-        addText("Професійний протокол: зафіксуйте запит і час збору; перевірте першоджерела; зіставте незалежні джерела; відокремлюйте підтверджені факти від припущень; зазначайте суперечності. Не шукайте закриті профілі, приватні чати, приховані абонентські дані чи витоки.", 12f, 0xffc9c1ad.toInt())
+        addText("МОДУЛІ: телефон • email • ім’я • username • домен • IP • надана адреса • фото. Для фото відкривається окремий модуль зворотного пошуку; він перевіряє публічні копії та не ідентифікує людину за обличчям. Адреси перевіряються лише як введені користувачем адреси з відкритими офіційними джерелами. Потрібні власні дані або законна згода. Не підтримуються обхід авторизації, закриті профілі, приватні чати, приховані абонентські дані та витоки.", 12f, 0xffc9c1ad.toInt())
     }
 
 }
