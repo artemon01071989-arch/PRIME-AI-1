@@ -108,7 +108,7 @@ def validate_target(value: str, kind: str) -> str:
 
 def command_run(command: list[str], timeout: int) -> tuple[int, str]:
     completed = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False,
-                               env={**os.environ, "HOME": "/tmp", "PYTHONUNBUFFERED": "1"})
+                               env={**os.environ, "HOME": "/tmp", "PYTHONUNBUFFERED": "1"}, cwd="/tmp")
     output = (completed.stdout or "") + "\n" + (completed.stderr or "")
     return completed.returncode, output[-120000:]
 
@@ -138,10 +138,11 @@ def run_engine(name: str, target: str, kind: str) -> tuple[str, list[dict[str, s
         if name == "theHarvester":
             code, output = command_run([executable, "-d", target, "-b", "crtsh"], MAX_SECONDS)
         elif name == "SpiderFoot":
-            code, output = command_run([executable, "-s", target, "-m", PASSIVE_SPIDERFOOT_MODULES, "-o", "json"], MAX_SECONDS)
+            code, output = command_run([executable, "-s", target, "-u", "passive", "-o", "json"], MAX_SECONDS)
         else:
+            workspace = "prime_ai_" + uuid.uuid4().hex[:8]
             script = (
-                "workspaces create prime_ai_temp\n"
+                f"workspaces create {workspace}\n"
                 "marketplace install recon/domains-hosts/hackertarget\n"
                 "marketplace install recon/domains-hosts/certificate_transparency\n"
                 "modules load recon/domains-hosts/hackertarget\n"
