@@ -41,6 +41,8 @@ jobs:
 
       - name: Check OSINT Gateway Python syntax
         run: python3 -m py_compile server/osint-stack/app.py
+      - name: Check Telegram bot Python syntax
+        run: python3 -m py_compile osint_bot/bot.py osint_bot/config.py osint_bot/handlers/start.py osint_bot/handlers/osint.py osint_bot/modules/harvester.py osint_bot/utils/safety.py
 
       - name: Run JVM unit tests
         run: gradle --no-daemon testDebugUnitTest
