@@ -1,7 +1,7 @@
 name: Android build and emulator tests
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/unified-prime-ai-workspace ]
   pull_request:
     branches: [ main, feature/firecrawl-osint, feature/osint-search-expansion, feature/prime-agent-hub-professional-osint ]
   workflow_dispatch:
