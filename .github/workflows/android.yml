@@ -39,6 +39,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Check OSINT Gateway Python syntax
+        run: python3 -m py_compile server/osint-stack/app.py
+
       - name: Run JVM unit tests
         run: gradle --no-daemon testDebugUnitTest
 
@@ -83,6 +86,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Install Android emulator SDK image
+        shell: bash
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-30" "system-images;android-30;google_apis;x86_64"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
