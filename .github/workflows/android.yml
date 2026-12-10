@@ -121,4 +121,12 @@ jobs:
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 14\n
+  osint-gateway-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Build OSINT Gateway container
+        run: docker build --pull -t prime-ai-osint-gateway:ci server/osint-stack
