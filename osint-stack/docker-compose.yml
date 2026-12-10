@@ -1,0 +1,26 @@
+services:
+  prime-osint-gateway:
+    build: .
+    container_name: prime-osint-gateway
+    restart: unless-stopped
+    env_file: [.env]
+    environment:
+      DATA_DIR: /data
+      THEHARVESTER_BIN: /opt/theHarvester/.venv/bin/theHarvester
+      SPIDERFOOT_PYTHON: /opt/venvs/spiderfoot/bin/python
+      RECONNG_PYTHON: /opt/venvs/reconng/bin/python
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - prime-osint-data:/data
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp:size=128m,mode=1777]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  prime-osint-data:

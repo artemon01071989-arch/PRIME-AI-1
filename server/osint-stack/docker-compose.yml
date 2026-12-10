@@ -1,0 +1,18 @@
+services:
+  prime-osint-gateway:
+    build: .
+    container_name: prime-osint-gateway
+    restart: unless-stopped
+    environment:
+      PRIME_OSINT_API_KEY: ${PRIME_OSINT_API_KEY:?Set a long random API key in the server environment}
+      PRIME_OSINT_MAX_SECONDS: "90"
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256

@@ -1,0 +1,22 @@
+[Unit]
+Description=PRIME AI OSINT Telegram Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=primebot
+Group=primebot
+WorkingDirectory=/opt/prime-ai/osint_bot
+EnvironmentFile=/opt/prime-ai/osint_bot/.env
+ExecStart=/opt/prime-ai/osint_bot/.venv/bin/python /opt/prime-ai/osint_bot/bot.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/prime-ai/osint_bot
+
+[Install]
+WantedBy=multi-user.target

@@ -1,9 +1,9 @@
 name: Android build and emulator tests
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/unified-prime-ai-workspace ]
   pull_request:
-    branches: [ main, feature/firecrawl-osint, feature/osint-search-expansion ]
+    branches: [ main, feature/firecrawl-osint, feature/osint-search-expansion, feature/prime-agent-hub-professional-osint ]
   workflow_dispatch:
 
 permissions:
@@ -39,11 +39,32 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Check OSINT Gateway Python syntax
+        run: python3 -m py_compile server/osint-stack/app.py
+      - name: Check Telegram bot Python syntax
+        run: python3 -m py_compile osint_bot/bot.py osint_bot/config.py osint_bot/handlers/start.py osint_bot/handlers/osint.py osint_bot/modules/harvester.py osint_bot/utils/safety.py
+
       - name: Run JVM unit tests
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+
+      - name: Package complete source archive
+        shell: bash
+        run: |
+          zip -r PRIME-AI-full-source.zip . \
+            -x '.git/*' '*/build/*' '**/.gradle/*' '.gradle/*' \
+               'local.properties' '**/local.properties' '**/.idea/*' \
+               '**/secrets*' '**/*.jks' '**/*.keystore' '.env' '**/.env' '**/.env.local' '**/.env.production' '**/api-keys.yaml'
+
+      - name: Upload complete source
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRIME-AI-full-source
+          path: PRIME-AI-full-source.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
@@ -68,6 +89,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Install Android emulator SDK image
+        shell: bash
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "system-images;android-35;google_apis;x86_64"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -76,14 +104,24 @@ jobs:
       - name: Run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -memory 2048 -cores 2
-          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data -memory 4096 -cores 2
+          emulator-boot-timeout: 900
           disable-animations: false
           script: |
+            adb wait-for-device
+            for attempt in $(seq 1 90); do
+              BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')"
+              PACKAGE_SERVICE="$(adb shell service check package 2>/dev/null || true)"
+              if [ "$BOOTED" = "1" ] && echo "$PACKAGE_SERVICE" | grep -q "found"; then
+                break
+              fi
+              sleep 5
+            done
+            adb shell cmd package list packages >/dev/null
             gradle --no-daemon connectedDebugAndroidTest
 
       - name: Upload emulator test reports
@@ -95,4 +133,12 @@ jobs:
             app/build/outputs/androidTest-results/connected/**
             app/build/reports/androidTests/connected/**
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 14\n
+  osint-gateway-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Build OSINT Gateway container
+        run: docker build --pull -t prime-ai-osint-gateway:ci server/osint-stack

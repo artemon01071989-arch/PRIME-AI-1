@@ -179,26 +179,32 @@ class MainActivity : Activity() {
         drawer.addView(divider, LinearLayout.LayoutParams(-1, dp(1)).apply {
             topMargin = dp(5); bottomMargin = dp(12)
         })
-        menuRow("💬  Чат", "AI-помічник") { showHome() }
-        menuRow("🔎  OSINT", "Пошук у відкритих і власних джерелах") { showOsint() }
-        menuRow("🧠  AGENT HUB", "Усі агенти PRIME AI та їхні можливості") { showAgentHub() }
-        menuRow("🧭  PROFESSIONAL OSINT", "Багатоджерельне дослідження відкритої інформації") { showProfessionalOsint() }
-        menuRow("🔥  FIRECRAWL • WEB AGENT", "Пошук, читання сторінок і збір відкритих даних") { showFirecrawl() }
-        menuRow("🧰  X-OSINT", "IP, DNS, email, VIN і CVE") { showXOsintSuite() }
-        menuRow("🕵  Sherlock • Username", "Пошук відкритих профілів на сотнях сайтів") { showSherlock() }
-        menuRow("🧭  Maigret • Username", "Розширений пошук відкритих профілів") { showMaigret() }
-        menuRow("✈️  Telegram OSINT", "Пошук публічних каналів і згадок") { showTelegramOsint() }
-        menuRow("🎨  Фото та генерація", "Створення й обробка зображень") { showImages() }
-        menuRow("🧩  Плагіни", "Інтеграції та додаткові модулі") { showPlugins() }
-        menuRow("🛡  Cyber Lab", "Навчальна технічна лабораторія") { showCyberLab() }
-        menuRow("🧪  Digital Engineering Lab", "TruecallerJS, PhoneInfoga, Phunter та інші") { showDigitalEngineeringLab() }
-        menuRow("🕶  The Spys Job • OSINT", "Псевдоніми, домени, email, фото та YouTube") { showTheSpysJobLab() }
-        menuRow("📊  Аналіз", "Аналіз тексту, файлів і даних") { showAnalysis() }
-        menuRow("📚  Навчання", "Пояснення та навчальні завдання") { showLearning() }
-        menuRow("🔐  Захищені сховища", "Довірені джерела та дозволи") { showTrustedSources() }
-        menuRow("☎️  TEL-AGENT CONNECT", "Керування власним AI-телефонним сервером") { showTelAgentConnect() }
-        menuRow("🔗  Акаунти", "Підключені сервіси") { showAccounts() }
-        menuRow("📱  Віддалений доступ", "Власні пристрої та дозволені файли") { showRemoteAccess() }
+        menuRow("💬  Чат", "Головний AI-помічник") { showHome() }
+        menuRow("🧠  Агенти та дослідження", "Усі агенти, OSINT і веб-пошук") {
+            android.app.AlertDialog.Builder(this).setTitle("Агенти та дослідження")
+                .setItems(arrayOf("AGENT HUB", "Professional OSINT", "OSINT • загальний пошук", "Firecrawl • Web Agent", "X-OSINT", "Sherlock", "Maigret", "Telegram OSINT", "The Spys Job")) { _, which ->
+                    when(which) { 0 -> showAgentHub(); 1 -> showProfessionalOsint(); 2 -> showOsint(); 3 -> showFirecrawl(); 4 -> showXOsintSuite(); 5 -> showSherlock(); 6 -> showMaigret(); 7 -> showTelegramOsint(); else -> showTheSpysJobLab() }
+                }.show()
+        }
+        menuRow("🎨  Медіа та стиль", "Пошук, створення, редагування, бібліотека й стиль") { showMediaWorkspace() }
+        menuRow("♻  Telegram Recovery", "Архів, експорт і пошук доступних копій Telegram") {
+            startActivity(Intent(this, TelegramRecoveryActivity::class.java))
+        }
+        menuRow("🔑  PRIME TOKEN STUDIO", "Створення власних ключів і керування API-токенами соцмереж") {
+            startActivity(Intent(this, TokenStudioActivity::class.java))
+        }
+        menuRow("🧰  Інструменти", "Кіберлабораторія, інженерія та аналіз") {
+            android.app.AlertDialog.Builder(this).setTitle("Інструменти")
+                .setItems(arrayOf("Cyber Lab", "Digital Engineering Lab", "Аналіз даних", "Навчання")) { _, which ->
+                    when(which) { 0 -> showCyberLab(); 1 -> showDigitalEngineeringLab(); 2 -> showAnalysis(); else -> showLearning() }
+                }.show()
+        }
+        menuRow("🔐  Дані та підключення", "Плагіни, акаунти, сховища й доступ") {
+            android.app.AlertDialog.Builder(this).setTitle("Дані та підключення")
+                .setItems(arrayOf("Плагіни", "Захищені сховища", "Акаунти", "Віддалений доступ", "TEL-AGENT CONNECT")) { _, which ->
+                    when(which) { 0 -> showPlugins(); 1 -> showTrustedSources(); 2 -> showAccounts(); 3 -> showRemoteAccess(); else -> showTelAgentConnect() }
+                }.show()
+        }
         val spacer = View(this)
         drawer.addView(spacer, LinearLayout.LayoutParams(1, 0, 1f))
         drawer.addView(View(this).apply { setBackgroundColor(0xff49402d.toInt()) },
@@ -575,9 +581,14 @@ class MainActivity : Activity() {
                 "УВІМКНЕНО EXPERT MODE. Працюй як досвідчений технічний і дослідницький асистент: спочатку коротко сформулюй задачу; потім дай структурований аналіз, припущення, обмеження, варіанти рішень і практичні кроки. Для коду наводь повні узгоджені приклади, пояснюй залежності та додавай тести/перевірки. Для OSINT відокремлюй факт, твердження джерела й гіпотезу; додавай посилання, час і рівень підтвердження, не встановлюй особу за одним збігом. Якщо даних недостатньо — прямо зазначай невизначеність і став одне найважливіше уточнення. Не вигадуй API, результати, джерела чи виконані дії. Цей режим змінює глибину та структуру відповіді, але не скасовує правила безпеки, приватності чи закон."
             else
                 "EXPERT MODE ВИМКНЕНО. Використовуй звичайну глибину відповіді."
+            val styleInstruction = when (prefs.getString("assistant_style", "Звичайний")) {
+                "Різкий" -> "Стиль: прямий, короткий і різкий, але без образ та приниження."
+                "З лайкою" -> "Стиль: допускається помірна ненаправлена лайка як розмовний акцент."
+                else -> "Стиль: звичайний, ввічливий і нейтральний."
+            }
             val requestMessages = JSONArray().put(JSONObject().put(
                 "role", "system"
-            ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. $topicModeInstruction $expertModeInstruction Не вигадуй фактів."))
+            ).put("content", "Ти PRIME AI — корисний помічник. Відповідай українською, чітко та без вигадування фактів. $topicModeInstruction $expertModeInstruction $styleInstruction Не вигадуй фактів."))
             for (i in 0 until messages.length()) requestMessages.put(messages.getJSONObject(i))
             val body = JSONObject()
                 .put("messages", requestMessages)
@@ -681,13 +692,13 @@ class MainActivity : Activity() {
             Toast.makeText(this,"Експорт збережено локально",Toast.LENGTH_LONG).show();showOsint();return
         }
         if (requestCode == 107) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             runLocalPhotoSearch(uri)
             try {
                 val share = ua.primeai.app.osint.PhotoReverseHelper().createShareIntent(this, uri)
-                startActivity(Intent.createChooser(share, "Оберіть сервіс для зворотного пошуку фото"))
-                Toast.makeText(this, "Фото не надсилається, доки ти сам не вибереш сервіс і не підтвердиш надсилання.", Toast.LENGTH_LONG).show()
+                startActivity(Intent.createChooser(share, "Передати фото у встановлений сервіс пошуку"))
             } catch (_: Exception) {
-                Toast.makeText(this, "Не вдалося передати фото у вибраний сервіс", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Не знайдено застосунок для передавання фото. Відкрийте Google Lens або TinEye та завантажте фото вручну.", Toast.LENGTH_LONG).show()
             }
             return
         }
@@ -728,6 +739,7 @@ class MainActivity : Activity() {
         action("🖼 PHOTO REVERSE • ЗВОРОТНИЙ ПОШУК ФОТО") { showPhotoReverse() }
         action("🧩 OPEN DATA API • GDELT / WIKIDATA / RDAP / DNS / GITHUB") { showOpenDataSearch() }
         action("🔥 FIRECRAWL • ПОШУК / SCRAPE / AI AGENT") { showFirecrawl() }
+        action("🧪 OSINT ENGINE HUB • theHarvester / SpiderFoot / recon-ng") { showOsintEngines() }
         action("🧰 X-OSINT • IP / DOMAIN / EMAIL / VIN / CVE") { showXOsintSuite() }
         action("🕵 ВІДКРИТИ SHERLOCK • ПОШУК ЗА USERNAME") { showSherlock() }
         action("🧭 MAIGRET • РОЗШИРЕНИЙ ПОШУК USERNAME") { showMaigret() }
@@ -825,20 +837,42 @@ class MainActivity : Activity() {
     }
 
     private fun renderOsintResults(items: List<ua.primeai.app.osint.OsintResult>, diagnostics: List<String> = emptyList()) {
-        if (items.isEmpty()) addText("Результатів не знайдено.", 14f, Color.LTGRAY)
+        if (items.isEmpty()) addText("Публічних результатів не знайдено. Спробуйте інше написання або перевірте пізніше.", 14f, Color.LTGRAY)
         items.forEachIndexed { index, item ->
+            val safeUri = runCatching { Uri.parse(item.url) }.getOrNull()
+            val scheme = safeUri?.scheme?.lowercase().orEmpty()
+            val host = safeUri?.host?.removePrefix("www.").orEmpty()
+            val validLink = host.isNotBlank() && (scheme == "https" || scheme == "http")
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(10), dp(9), dp(10), dp(9))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
                 setBackgroundColor(panel)
             }
-            card.addView(TextView(this).apply { text = "${index + 1}. ${item.title}"; setTextColor(gold); textSize = 15f })
-            card.addView(TextView(this).apply { text = item.snippet.ifBlank { "Опис відсутній" }; setTextColor(Color.WHITE); textSize = 13f })
-            card.addView(TextView(this).apply { text = "${item.source} • НЕПЕРЕВІРЕНО\n${item.url}"; setTextColor(0xff9db9e8.toInt()); textSize = 11f })
-            card.setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.url))) } }
+            card.addView(TextView(this).apply {
+                text = "${index + 1}. ${item.title.ifBlank { "Публічна згадка" }}"
+                setTextColor(gold); textSize = 15f
+            })
+            if (item.snippet.isNotBlank()) card.addView(TextView(this).apply {
+                text = item.snippet; setTextColor(Color.WHITE); textSize = 13f
+                setPadding(0, dp(5), 0, dp(5))
+            })
+            card.addView(TextView(this).apply {
+                text = "Джерело: ${item.source.ifBlank { "Веб" }} • ${host.ifBlank { "адреса недоступна" }}\nСтатус: не перевірено"
+                setTextColor(0xffc9c1ad.toInt()); textSize = 11f
+            })
+            if (validLink) {
+                val open = Button(this).apply {
+                    text = "ВІДКРИТИ САЙТ"; isAllCaps = false; setTextColor(gold)
+                    setOnClickListener {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, safeUri)) }
+                            .onFailure { Toast.makeText(this@MainActivity, "Не вдалося відкрити посилання", Toast.LENGTH_SHORT).show() }
+                    }
+                }
+                card.addView(open, LinearLayout.LayoutParams(-1, dp(44)))
+            }
             content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         }
-        if (diagnostics.isNotEmpty()) addText("Діагностика: " + diagnostics.joinToString(" • "), 11f, 0xffc9c1ad.toInt())
+        if (diagnostics.isNotEmpty()) addText("Стан джерел: " + diagnostics.distinct().take(8).joinToString(" • "), 11f, 0xffc9c1ad.toInt())
     }
 
     private fun showOpenDataSearch() {
@@ -926,22 +960,39 @@ class MainActivity : Activity() {
 
     private fun showEmailOsint() {
         base("OSINT • EMAIL")
-        addText("Перевірка синтаксису та публічних DNS MX-записів домену. Це не перевіряє власника чи існування конкретної скриньки.", 13f, gold)
+        addText("Перевірка формату, публічних MX-записів домену та точних відкритих згадок email. Не перевіряє власника скриньки й не входить до акаунтів.", 13f, gold)
         val email = field("name@example.com")
-        val output = TextView(this).apply { setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10)); setBackgroundColor(panel) }
+        val output = TextView(this).apply {
+            setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel); setTextIsSelectable(true)
+        }
         content.addView(output)
-        action("ПЕРЕВІРИТИ EMAIL") {
+        action("ПЕРЕВІРИТИ EMAIL І ДОМЕН") {
             val value = email.text.toString().trim()
-            output.text = "Перевіряю…"
+            if (value.isBlank()) { output.text = "Введіть email."; return@action }
+            output.text = "Перевіряю формат і DNS…"
             Thread {
                 val result = ua.primeai.app.osint.EmailOsintHelper().analyze(value)
                 runOnUiThread {
                     output.text = buildString {
+                        append("EMAIL: ${result.input}\n")
                         append("Формат: ${if (result.syntaxValid) "коректний" else "некоректний"}\n")
                         append("Домен: ${result.domain ?: "—"}\n")
-                        append("MX: ${result.mxHosts.joinToString().ifBlank { "не знайдено" }}\n\n")
+                        append("MX-сервери: ${result.mxHosts.joinToString().ifBlank { "не знайдено" }}\n\n")
                         append(result.notes.joinToString("\n"))
                     }
+                }
+            }.start()
+        }
+        action("ЗНАЙТИ ТОЧНІ ПУБЛІЧНІ ЗГАДКИ EMAIL") {
+            val value = email.text.toString().trim()
+            if (value.isBlank()) { output.text = "Введіть email."; return@action }
+            output.text = "Шукаю точні згадки у відкритому вебі…"
+            Thread {
+                val report = ua.primeai.app.osint.PublicContactSearchHelper().searchEmail(value, 25)
+                runOnUiThread {
+                    output.text = "Публічних посилань: ${report.results.size}. Збіг не підтверджує власника адреси."
+                    renderOsintResults(report.results, report.diagnostics)
                 }
             }.start()
         }
@@ -1012,7 +1063,12 @@ class MainActivity : Activity() {
                     "Схожих зображень у вибраній локальній бібліотеці не знайдено. Пошук виконувався тільки на цьому телефоні."
                 } else {
                     matches.mapIndexed { i, match ->
-                        "${i + 1}. Схожість: ${match.similarityPercent}% • відстань: ${match.hammingDistance}\n${match.uri}"
+                        val fileName = runCatching {
+                            contentResolver.query(match.uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            }
+                        }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Фото з локальної бібліотеки"
+                        "${i + 1}. $fileName\nСхожість: ${match.similarityPercent}% • відстань: ${match.hammingDistance}"
                     }.joinToString("\n\n") +
                         "\n\nЦе приблизна візуальна схожість, а не встановлення особи чи походження фото."
                 }
@@ -1027,7 +1083,7 @@ class MainActivity : Activity() {
 
     private fun showPhotoReverse() {
         base("OSINT • PHOTO REVERSE")
-        addText("Зворотний пошук допомагає знайти публічні копії або схожі зображення. Не завантажуй чужі приватні фото без дозволу. PRIME AI не відправляє фото непомітно.", 13f, gold)
+        addText("Зворотний пошук шукає публічні копії зображення. Вибране фото можна порівняти з твоєю локальною бібліотекою або передати у Google Lens / TinEye вручну після підтвердження. Закриті фото та приватні альбоми сторонніх людей недоступні.", 13f, gold)
         action("🔐 ДОДАТИ МОЇ ФОТО ДО ЛОКАЛЬНОЇ БІБЛІОТЕКИ") { openPrivatePhotoLibraryPicker() }
         action("🗑 ОЧИСТИТИ ЛОКАЛЬНУ БІБЛІОТЕКУ ФОТО") {
             val stored = try { JSONArray(prefs.getString("private_photo_uris", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
@@ -1614,6 +1670,182 @@ class MainActivity : Activity() {
         addText("Джерела: DNS Google, RDAP, IPWho.is, NHTSA та NVD. Результати довідкові: IP-геолокація приблизна, а email-перевірка не визначає власника чи факт існування скриньки.", 12f, 0xffc9c1ad.toInt())
     }
 
+    private fun showOsintEngines() {
+        base("OSINT ENGINE HUB • ПРОФЕСІЙНІ ІНСТРУМЕНТИ")
+        addText("Підключення до окремого Linux OSINT Gateway. Python-інструменти виконуються на твоєму сервері, а PRIME AI керує запуском і показує структуровані результати.", 13f, gold)
+        addText("ВАЖЛИВО: для віддаленого підключення потрібен HTTPS через приватний VPN або захищений reverse proxy. Не відкривай порт Gateway безпосередньо в інтернет.", 12f, 0xffc9c1ad.toInt())
+
+        val savedUrl = prefs.getString("prime_osint_gateway_url", "") ?: ""
+        val server = field("HTTPS адреса Gateway, наприклад https://osint.example.com")
+        server.setSingleLine(true)
+        server.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        server.setText(savedUrl)
+        val token = field("API ключ доступу • зберігається зашифровано")
+        token.setSingleLine(true)
+        token.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        token.transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
+        token.setText(ua.primeai.app.osint.OsintGatewayKeyStore(this).get())
+        val status = TextView(this).apply {
+            text = "Стан: сервер не перевірено"
+            textSize = 13f; setTextColor(Color.WHITE); setPadding(dp(10), dp(10), dp(10), dp(10))
+            setBackgroundColor(panel); setTextIsSelectable(true)
+        }
+        content.addView(status)
+        action("ЗБЕРЕГТИ ПІДКЛЮЧЕННЯ") {
+            val url = server.text.toString().trim().trimEnd('/')
+            val secret = token.text.toString().trim()
+            if (!url.startsWith("https://") || secret.length < 24) {
+                status.text = "Вкажи HTTPS адресу та довгий API ключ (не менше 24 символів)."
+                return@action
+            }
+            prefs.edit().putString("prime_osint_gateway_url", url).apply()
+            ua.primeai.app.osint.OsintGatewayKeyStore(this).save(secret)
+            status.text = "Адресу та ключ збережено. Ключ зашифровано Android Keystore."
+            Toast.makeText(this, "Підключення збережено", Toast.LENGTH_SHORT).show()
+        }
+        action("ПЕРЕВІРИТИ GATEWAY ТА ВСТАНОВЛЕНІ ІНСТРУМЕНТИ") {
+            val url = server.text.toString().trim().trimEnd('/')
+            val secret = token.text.toString().trim()
+            if (!url.startsWith("https://") || secret.isBlank()) {
+                status.text = "Спочатку введи HTTPS адресу й API ключ."
+                return@action
+            }
+            status.text = "Перевіряю авторизацію та доступність інструментів…"
+            Thread {
+                try {
+                    val data = ua.primeai.app.osint.OsintGatewayClient(url, secret).check()
+                    val health = data.optJSONObject("health") ?: org.json.JSONObject()
+                    val engines = health.optJSONObject("engines") ?: org.json.JSONObject()
+                    val message = buildString {
+                        append("Gateway: ${health.optString("status", "невідомо")}\n")
+                        listOf("theHarvester", "SpiderFoot", "recon-ng").forEach { name ->
+                            val item = engines.optJSONObject(name) ?: org.json.JSONObject()
+                            append("$name: ${if (item.optBoolean("installed")) "встановлено" else "не виявлено"}")
+                            append(" • підтримка: ${item.optString("scope", "—")}\n")
+                        }
+                        append("\nРежим: лише пасивний збір відкритих даних.")
+                    }
+                    runOnUiThread { status.text = message }
+                } catch (e: Exception) {
+                    runOnUiThread { status.text = "Помилка підключення: ${e.message ?: e.javaClass.simpleName}" }
+                }
+            }.start()
+        }
+
+        addText("НОВИЙ ДОЗВОЛЕНИЙ ПОШУК", 16f, gold)
+        val targetType = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("Домен / сайт", "Email", "Телефон у форматі +380…", "IP-адреса", "Публічний username"))
+        }
+        content.addView(targetType, LinearLayout.LayoutParams(-1, dp(52)))
+        val target = field("Введи власні дані або дані людини, яка надала згоду")
+        target.setSingleLine(true)
+        content.addView(target)
+        val spider = CheckBox(this).apply { text = "SpiderFoot • email / phone / domain / IP / username"; setTextColor(Color.WHITE); isChecked = true }
+        val harvest = CheckBox(this).apply { text = "theHarvester • домени та публічні контакти домену"; setTextColor(Color.WHITE); isChecked = true }
+        val recon = CheckBox(this).apply { text = "recon-ng • пасивна розвідка домену"; setTextColor(Color.WHITE); isChecked = true }
+        content.addView(spider); content.addView(harvest); content.addView(recon)
+        fun updateEngineAvailability() {
+            val domain = targetType.selectedItemPosition == 0
+            spider.isEnabled = true
+            harvest.isEnabled = domain
+            recon.isEnabled = domain
+            if (!domain) { harvest.isChecked = false; recon.isChecked = false }
+        }
+        targetType.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { updateEngineAvailability() }
+        }
+        updateEngineAvailability()
+        val consent = CheckBox(this).apply {
+            text = "Підтверджую: це мій номер / email / профіль / домен або маю чітку згоду власника на перевірку."
+            setTextColor(gold); buttonTintList = android.content.res.ColorStateList.valueOf(gold)
+        }
+        content.addView(consent)
+        val output = TextView(this).apply {
+            text = "Результати перевірки з'являться тут."
+            setTextColor(Color.WHITE); textSize = 13f
+            setPadding(dp(10), dp(10), dp(10), dp(10)); setBackgroundColor(panel); setTextIsSelectable(true)
+        }
+        content.addView(output)
+        action("▶ ЗАПУСТИТИ ПАСИВНИЙ OSINT") {
+            val url = server.text.toString().trim().trimEnd('/')
+            val secret = token.text.toString().trim()
+            val value = target.text.toString().trim()
+            if (!url.startsWith("https://") || secret.isBlank()) {
+                output.text = "Спочатку налаштуй HTTPS Gateway та API ключ."
+                return@action
+            }
+            if (value.isBlank()) { output.text = "Введи ціль пошуку."; return@action }
+            if (!consent.isChecked) { output.text = "Підтверди власність даних або згоду людини."; return@action }
+            val selected = buildList {
+                if (spider.isChecked) add("SpiderFoot")
+                if (harvest.isChecked) add("theHarvester")
+                if (recon.isChecked) add("recon-ng")
+            }
+            if (selected.isEmpty()) { output.text = "Обери хоча б один інструмент."; return@action }
+            val kind = listOf("domain", "email", "phone", "ip", "username")[targetType.selectedItemPosition]
+            if (kind != "domain" && !spider.isChecked) {
+                output.text = "Для цього типу даних потрібен SpiderFoot."
+                return@action
+            }
+            prefs.edit().putString("prime_osint_gateway_url", url).apply()
+            ua.primeai.app.osint.OsintGatewayKeyStore(this).save(secret)
+            output.text = "Запускаю пасивний пошук…"
+            Thread {
+                try {
+                    val client = ua.primeai.app.osint.OsintGatewayClient(url, secret)
+                    val id = client.start(value, kind, selected)
+                    var scan: ua.primeai.app.osint.GatewayScan? = null
+                    for (attempt in 0 until 120) {
+                        Thread.sleep(3000)
+                        scan = client.getScan(id)
+                        val current = scan
+                        runOnUiThread { output.text = "Сканування: ${current.status}\nЦіль: ${current.target}\nЗібрано знахідок: ${current.findings.size}" }
+                        if (scan.status == "completed" || scan.status == "failed") break
+                    }
+                    val finalScan = scan
+                    runOnUiThread {
+                        if (finalScan == null) { output.text = "Не отримано стан сканування."; return@runOnUiThread }
+                        output.text = buildString {
+                            append("СТАН: ${finalScan.status}\nЦіль: ${finalScan.target}\nЗнахідок: ${finalScan.findings.size}\n\n")
+                            finalScan.engineStatus.forEach { (engine, detail) -> append("$engine: $detail\n\n") }
+                            if (finalScan.findings.isEmpty()) append("Публічних збігів не отримано. Нуль результатів не доводить відсутність даних.")
+                        }
+                        finalScan.findings.forEachIndexed { index, finding ->
+                            val card = LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(dp(10), dp(8), dp(10), dp(8)); setBackgroundColor(panel)
+                            }
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = "${index + 1}. ${finding.title} • ${finding.type}"
+                                setTextColor(gold); textSize = 14f
+                            })
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = finding.value
+                                setTextColor(Color.WHITE); textSize = 13f; setTextIsSelectable(true)
+                            })
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = "Джерело: ${finding.source} • Достовірність: ${finding.confidence}"
+                                setTextColor(0xffc9c1ad.toInt()); textSize = 11f
+                            })
+                            if (finding.url.startsWith("https://") || finding.url.startsWith("http://")) {
+                                card.addView(Button(this@MainActivity).apply {
+                                    text = "ВІДКРИТИ ДЖЕРЕЛО"; isAllCaps = false; setTextColor(gold)
+                                    setOnClickListener { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(finding.url))) } }
+                                })
+                            }
+                            content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { output.text = "Помилка OSINT Gateway: ${e.message ?: e.javaClass.simpleName}" }
+                }
+            }.start()
+        }
+        addText("Покриття: для email і телефону запускається SpiderFoot; theHarvester та recon-ng наразі працюють лише з доменом. Інструменти не встановлюються всередину APK — їхній Linux runtime запускається на твоєму сервері. Вони не відкривають приватні профілі, не підтверджують власника номера та не витягують приватні фото.", 12f, 0xffc9c1ad.toInt())
+    }
+
     private fun showPhoneNumberAnalyzer() {
         base("PHONE OSINT • НОМЕР ТЕЛЕФОНУ")
         addText("Локальний аналіз номера на базі Google libphonenumber (той самий клас задач, що й PhoneNumberKit). Перевіряє формат і нумераційний план, але не встановлює власника, абонента, точну адресу чи поточну доступність номера.",13f,0xffc9c1ad.toInt())
@@ -1696,7 +1928,7 @@ class MainActivity : Activity() {
             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Phone OSINT",result.text))
             Toast.makeText(this,"Результат скопійовано",Toast.LENGTH_SHORT).show()
         }
-action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
+action("🌐 ПОШУК ТОЧНИХ ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
             val raw = input.text.toString().trim()
             if (raw.isBlank()) { result.text = "Введіть номер."; return@action }
             val regionCode = listOf("UA","PL","DE","GB","US","FR","")[region.selectedItemPosition]
@@ -1704,16 +1936,12 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
             if (parsed == null || !util.isPossibleNumber(parsed)) { result.text = "Спочатку введіть номер у коректному форматі."; return@action }
             val e164 = util.format(parsed, com.google.i18n.phonenumbers.PhoneNumberUtil.PhoneNumberFormat.E164)
             val digits = e164.filter(Char::isDigit)
-            val q = "\"$e164\" OR \"$digits\""
-            result.text = "Шукаю лише публічні згадки номера $e164…"
+            result.text = "Шукаю точні публічні згадки номера $e164…"
             Thread {
-                val web = runCatching { ua.primeai.app.osint.OpenWebSearchHelper().search(q, 20) }.getOrNull()
-                val api = runCatching { ua.primeai.app.osint.OpenDataOsintHelper().searchPublicMentions(q, 20) }.getOrNull()
-                val merged = (web?.results.orEmpty() + api?.results.orEmpty())
-                    .distinctBy { it.url.substringBefore("#").trimEnd('/').lowercase() }.take(30)
+                val report = ua.primeai.app.osint.PublicContactSearchHelper().searchPhone(e164, digits, 25)
                 runOnUiThread {
-                    result.text = "Публічний пошук для $e164 завершено. Знайдено посилань: ${merged.size}. Це не встановлює власника номера."
-                    renderOsintResults(merged, web?.diagnostics.orEmpty() + api?.diagnostics.orEmpty())
+                    result.text = "Пошук завершено. Відкритих посилань: ${report.results.size}. Вебзбіги не встановлюють власника, місто проживання чи адресу."
+                    renderOsintResults(report.results, report.diagnostics)
                 }
             }.start()
         }
@@ -2269,6 +2497,75 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
         var clean=baseUrl.trim().trimEnd('/')
         if(clean.endsWith("/chat/completions")) clean=clean.removeSuffix("/chat/completions")
         return if(clean.endsWith("/v1")) "$clean/images/generations" else "$clean/v1/images/generations"
+    }
+
+    private fun showMediaWorkspace() {
+        base("MEDIA WORKSPACE • МЕДІА ТА СТИЛЬ")
+        addText("Єдиний простір для пошуку, створення й редагування медіа та налаштування стилю PRIME AI.", 14f, gold)
+        addText("СТИЛЬ СПІЛКУВАННЯ", 14f, gold)
+        val style = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Звичайний", "Різкий", "З лайкою"))
+            setSelection(listOf("Звичайний", "Різкий", "З лайкою").indexOf(prefs.getString("assistant_style", "Звичайний")).coerceAtLeast(0))
+        }
+        content.addView(style, LinearLayout.LayoutParams(-1, dp(52)))
+        action("ЗБЕРЕГТИ СТИЛЬ") { prefs.edit().putString("assistant_style", style.selectedItem.toString()).apply(); Toast.makeText(this, "Стиль збережено", Toast.LENGTH_SHORT).show() }
+        addText("ПОШУК ФОТО ТА ВІДЕО У ВІДКРИТИХ ДЖЕРЕЛАХ", 14f, gold)
+        val query = field("Що шукати?")
+        val adultGate = CheckBox(this).apply { text = "Мені є 18 років — дозволяю законний дорослий пошук"; setTextColor(Color.WHITE); buttonTintList = android.content.res.ColorStateList.valueOf(gold) }
+        content.addView(adultGate)
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(results)
+        action("🔎 ШУКАТИ") {
+            val term = query.text.toString().trim()
+            if (term.isBlank()) { Toast.makeText(this, "Введи запит", Toast.LENGTH_SHORT).show(); return@action }
+            val adult = Regex("(?i)\\b(porn|porno|xxx|nude|nudes|sex|эрот|порно|нюд|интим)\\b")
+            if (adult.containsMatchIn(term) && !adultGate.isChecked) { Toast.makeText(this, "Для дорослого пошуку підтверди 18+", Toast.LENGTH_LONG).show(); return@action }
+            results.removeAllViews()
+            results.addView(TextView(this).apply { text = "Шукаю…"; setTextColor(gold) })
+            Thread {
+                val report = ua.primeai.app.osint.OpenWebSearchHelper().search(term, 20)
+                runOnUiThread {
+                    results.removeAllViews()
+                    if (report.results.isEmpty()) results.addView(TextView(this@MainActivity).apply { text = "Результатів немає. " + report.diagnostics.joinToString(" • "); setTextColor(Color.WHITE) })
+                    report.results.forEachIndexed { index, item ->
+                        val link = runCatching { Uri.parse(item.url) }.getOrNull()
+                        val host = link?.host?.removePrefix("www.").orEmpty()
+                        val card = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(dp(12), dp(10), dp(12), dp(10))
+                            setBackgroundColor(panel)
+                        }
+                        card.addView(TextView(this@MainActivity).apply {
+                            text = "${index + 1}. ${item.title.ifBlank { "Результат пошуку" }}"
+                            textSize = 14f; setTextColor(gold)
+                        })
+                        if (item.snippet.isNotBlank()) card.addView(TextView(this@MainActivity).apply {
+                            text = item.snippet
+                            textSize = 13f; setTextColor(Color.WHITE)
+                            setPadding(0, dp(5), 0, dp(5))
+                        })
+                        card.addView(TextView(this@MainActivity).apply {
+                            text = "${item.source} • ${host.ifBlank { "посилання недоступне" }}"
+                            textSize = 11f; setTextColor(0xffc9c1ad.toInt())
+                        })
+                        if (link != null && (link.scheme == "https" || link.scheme == "http") && host.isNotBlank()) {
+                            card.addView(Button(this@MainActivity).apply {
+                                text = "ВІДКРИТИ САЙТ"; isAllCaps = false; setTextColor(gold)
+                                setOnClickListener {
+                                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, link)) }
+                                        .onFailure { Toast.makeText(this@MainActivity, "Не вдалося відкрити сайт", Toast.LENGTH_SHORT).show() }
+                                }
+                            }, LinearLayout.LayoutParams(-1, dp(44)))
+                        }
+                        results.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                    }
+                }
+            }.start()
+        }
+        addText("AI-СТУДІЯ ТА БІБЛІОТЕКА", 14f, gold)
+        action("🎨 СТВОРИТИ / РЕДАГУВАТИ ЗОБРАЖЕННЯ") { showImages() }
+        action("🗂 МОЯ МЕДІАБІБЛІОТЕКА") { showImages() }
+        addText("Дорослий пошук — лише після підтвердження 18+ і лише для законного публічного контенту. Інтимні зображення реальних людей без їхньої згоди та сексуальний контент із неповнолітніми не підтримуються. Генерація художньої оголеності дорослих залежить від правил підключеного провайдера.", 12f, 0xffc9c1ad.toInt())
     }
 
     private fun showImages() {
@@ -2844,7 +3141,7 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
         addText("Пошук виконується лише у відкритих вебджерелах. Введіть запит або ідентифікатор, а не пароль чи код доступу. Результати є зачіпками, а не підтвердженням особи.", 13f, gold)
         val category = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Загальний пошук", "Ім'я / назва", "Телефон", "Email", "Username", "Домен / сайт", "Публічна організація"))
+                listOf("Загальний пошук", "Ім'я / назва", "Телефон", "Email", "Username", "Домен / сайт", "IP-адреса", "Адреса (надана)", "Фото / зображення", "Публічна організація"))
         }
         content.addView(category, LinearLayout.LayoutParams(-1, dp(50)))
         val query = field("Введіть запит для відкритого пошуку…")
@@ -2923,17 +3220,23 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
             }
         }
         action("ПОЧАТИ ПРОФЕСІЙНИЙ ПОШУК") {
+            val type = category.selectedItem.toString()
+            if (type == "Фото / зображення") {
+                showPhotoReverse()
+                return@action
+            }
             val raw = query.text.toString().trim()
             if (raw.length < 2) {
                 Toast.makeText(this, "Введіть щонайменше 2 символи", Toast.LENGTH_SHORT).show()
                 return@action
             }
-            val type = category.selectedItem.toString()
             val searchQuery = when (type) {
                 "Телефон" -> "\"$raw\" OR $raw"
                 "Email" -> "\"$raw\""
                 "Username" -> "\"$raw\" profile"
                 "Домен / сайт" -> "site:$raw OR \"$raw\""
+                "IP-адреса" -> "\"$raw\" IP address OR ASN OR RDAP"
+                "Адреса (надана)" -> "\"$raw\" (офіційний сайт OR реєстр OR карта)"
                 "Ім'я / назва" -> "\"$raw\""
                 "Публічна організація" -> "\"$raw\""
                 else -> raw
@@ -2972,6 +3275,12 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
                         "Домен / сайт" -> {
                             val r = ua.primeai.app.osint.OpenDataOsintHelper().lookupDomain(raw)
                             extraResults.addAll(r.results); extraDiagnostics.addAll(r.diagnostics)
+                        }
+                        "IP-адреса" -> {
+                            extraDiagnostics.add("IP OSINT: використовуйте також X-OSINT → IP INTELLIGENCE для RDAP, ASN та приблизної мережевої геолокації. IP-геолокація не визначає точну адресу людини.")
+                        }
+                        "Адреса (надана)" -> {
+                            extraDiagnostics.add("ADDRESS CHECK: перевіряйте лише адресу, яку ви надали або маєте право перевіряти. Збіги з відкритих джерел не підтверджують проживання конкретної людини; приватні адреси не виводяться.")
                         }
                         "Публічна організація", "Загальний пошук" -> {
                             val r = ua.primeai.app.osint.OpenDataOsintHelper().searchPublicMentions(searchQuery, 25)
@@ -3038,7 +3347,7 @@ action("🌐 ПОШУК ПУБЛІЧНИХ ЗГАДОК ЗА НОМЕРОМ") {
                 }
             }.start()
         }
-        addText("Професійний протокол: зафіксуйте запит і час збору; перевірте першоджерела; зіставте незалежні джерела; відокремлюйте підтверджені факти від припущень; зазначайте суперечності. Не шукайте закриті профілі, приватні чати, приховані абонентські дані чи витоки.", 12f, 0xffc9c1ad.toInt())
+        addText("МОДУЛІ: телефон • email • ім’я • username • домен • IP • надана адреса • фото. Для фото відкривається окремий модуль зворотного пошуку; він перевіряє публічні копії та не ідентифікує людину за обличчям. Адреси перевіряються лише як введені користувачем адреси з відкритими офіційними джерелами. Потрібні власні дані або законна згода. Не підтримуються обхід авторизації, закриті профілі, приватні чати, приховані абонентські дані та витоки.", 12f, 0xffc9c1ad.toInt())
     }
 
 }
