@@ -1,5 +1,8 @@
 # PRIME AI — Agent Hub & Professional OSINT
 
+## Expert Mode
+The app settings include a user-controlled Expert Mode. It asks the connected model for deeper structured analysis, explicit assumptions and limitations, complete code examples with tests, and evidence-aware OSINT reporting. It changes response depth and structure only; it does not bypass provider safeguards, grant access to private data, or remove legal/privacy limits.
+
 ## Product direction
 The Android application is the Ukrainian-language, black/gold control surface. A separate backend is the preferred place for heavyweight orchestration (AutoGPT), web crawling, scheduled jobs and optional model serving. The phone remains the primary client and may perform lightweight/offline tasks.
 
